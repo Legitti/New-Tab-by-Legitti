@@ -179,19 +179,19 @@ function select(id,label,opts,value){
  }).join('')+'</select></label>';
 }
 function settings(){
- const fields={lang:[t('Language','Kieli'),['en','fi']],theme:[t('Background','Tausta'),Object.keys(options.theme)],clock:[t('Time format','Aikamuoto'),Object.keys(options.clock)],unit:[t('Temperature','Lämpötila'),Object.keys(options.unit)],source:[t('Weather source','Säälähde'),Object.keys(sources)]};
- const toggles={seconds:t('Show seconds','Näytä sekunnit'),weather:t('Weather','Sää'),motion:t('Wallpaper motion','Taustan liike'),shortcuts:t('Shortcuts','Pikakuvakkeet'),quote:t('Random quotes','Satunnaiset sitaatit')};
+ const fields={lang:[t('Language','Kieli'),['en','fi']],clock:[t('Time Format','Aikamuoto'),Object.keys(options.clock)],unit:[t('Temperature','Lämpötila'),Object.keys(options.unit)],source:[t('Weather Source','Säälähde'),Object.keys(sources)]};
+ const toggles={seconds:t('Show Seconds','Näytä sekunnit'),weather:t('Weather','Sää'),weatherInfo:t('Show Weather Details','Näytä säätiedot')};
  const field=k=>select('set-'+k,...fields[k],prefs[k]??fields[k][1][0]);
  const toggle=k=>'<label class="row">'+toggles[k]+'<input type="checkbox" id="set-'+k+'" '+((prefs[k]??(k!=='seconds'))?'checked':'')+'></label>';
- panel(t('Settings','Asetukset'),'<div id="preferences">'+field('lang')+'<label class="row">'+t('Your name','Nimesi')+'<input id="user" maxlength="28" placeholder="'+t('Optional','Valinnainen')+'" value="'+esc(prefs.name)+'"></label>'+field('clock')+toggle('seconds')+
- '<details><summary>'+svg('magnifying-glass',16)+t('Search engines','Hakukoneet')+'<small id="activeEngine"></small></summary><p>'+t('Drag to reorder. Use the switches to show or hide engines.','Järjestä vetämällä. Näytä tai piilota hakukoneita kytkimillä.')+'</p><div id="engineList"></div></details>'+
- '<details><summary>'+svg('cloud',16)+t('Weather','Sää')+'</summary>'+toggle('weather')+'<button id="city" class="result on">'+svg('location-dot')+esc(prefs.city?.name||t('Choose location','Valitse sijainti'))+svg('chevron-down',12)+'</button>'+field('unit')+field('source')+'<p>'+t('Open-Meteo supplies solar times and missing forecast data. FMI is regional.','Open-Meteo täydentää puuttuvat tiedot ja auringon ajat. Ilmantieteenlaitoksen tiedot ovat alueellisia.')+'</p></details>'+
- '<details><summary>'+svg('sliders',16)+t('Appearance','Ulkoasu')+'</summary>'+field('theme')+toggle('motion')+toggle('shortcuts')+toggle('quote')+newsOptions()+'</details>'+
+ panel(t('Settings','Asetukset'),'<div id="preferences">'+field('lang')+'<label class="row">'+t('Your Name','Nimesi')+'<input id="user" maxlength="28" placeholder="'+t('Optional','Valinnainen')+'" value="'+esc(prefs.name)+'"></label>'+field('clock')+toggle('seconds')+
+ '<details><summary>'+svg('magnifying-glass',16)+t('Search Engines','Hakukoneet')+'<small id="activeEngine"></small></summary><p>'+t('Drag to reorder. Use the switches to show or hide engines.','Järjestä vetämällä. Näytä tai piilota hakukoneita kytkimillä.')+'</p><div id="engineList"></div></details>'+
+ '<details><summary>'+svg('cloud',16)+t('Weather','Sää')+'</summary>'+toggle('weather')+toggle('weatherInfo')+'<button id="city" class="result on">'+svg('location-dot')+esc(prefs.city?.name||t('Choose Location','Valitse sijainti'))+svg('chevron-down',12)+'</button>'+field('unit')+field('source')+'<p>'+t('Open-Meteo supplies solar times and missing forecast data. FMI is regional.','Open-Meteo täydentää puuttuvat tiedot ja auringon ajat. Ilmantieteenlaitoksen tiedot ovat alueellisia.')+'</p><p class="weatherCredit"><a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> · <a href="https://en.ilmatieteenlaitos.fi/open-data" target="_blank" rel="noopener">'+t('FMI','Ilmantieteenlaitos')+'</a> · GeoNames</p></details>'+
  '<details class="transferBox"><summary>'+svg('upload',16)+t('Backup & Restore','Varmuuskopiointi ja palautus')+'</summary><div class="transferActions"><button id="export">'+svg('upload',14)+t('Export','Vie')+'</button><button id="import">'+svg('download',14)+t('Import','Tuo')+'</button></div><input hidden type="file" id="backupFile" accept=".json,application/json"><p id="backupStatus" role="status"></p></details>'+
- '<div id="updateRow"><button id="checkRelease">'+svg('rotate-right',15)+t('Check for updates','Tarkista päivitykset')+'</button><span id="releaseState" role="status"></span></div>'+
- '<p class="weatherCredit"><a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> · <a href="https://en.ilmatieteenlaitos.fi/open-data" target="_blank" rel="noopener">'+t('FMI','Ilmantieteenlaitos')+'</a> · GeoNames<br><a class="repo" href="https://github.com/Legitti/New-Tab-by-Legitti" target="_blank" rel="noopener noreferrer">'+svg('github',16)+' GitHub · v'+installedVersion+'</a></p></div><button class="gold" id="done">'+t('Save','Tallenna')+'</button>');
+ '<div id="appInfo"><a href="https://legitti.com/" target="_blank" rel="noopener" class="brand"><img src="icon.png" alt=""><span>New Tab <b>by Legitti</b><small>v'+installedVersion+'</small></span></a>'+
+ '<a class="project" target="_blank" rel="noopener noreferrer" href="https://github.com/Legitti/New-Tab-by-Legitti" aria-label="GitHub" title="GitHub">'+svg('github',20)+'</a></div>'+
+ '<div id="updateRow"><button id="checkRelease">'+svg('rotate-right',15)+t('Check for Updates','Tarkista päivitykset')+'</button><span id="releaseState" role="status"></span></div></div><button class="gold" id="done">'+t('Save','Tallenna')+'</button>');
  $('#checkRelease').onclick=()=>checkRelease(true);releaseStatus();
- engineList($('#engineList'));setupTransfer();bindNews();
+ engineList($('#engineList'));setupTransfer();
  $('#user').oninput=e=>{prefs.name=e.target.value.trim();save('prefs',prefs);tick()};
  $('#city').onclick=places;$('#done').onclick=()=>{closePanel();notify(t('Settings saved','Asetukset tallennettu'))};
  document.querySelectorAll('dialog [id^="set-"]').forEach(el=>el.onchange=async()=>{
@@ -206,9 +206,9 @@ function localize(){
  releaseStatus();
  document.documentElement.lang=prefs.lang||'en';
  document.title=t('New Tab','Uusi välilehti');
- for(const [id,text] of Object.entries({notes:t('Notes','Muistiinpanot'),tasks:t('Tasks','Tehtävät'),settings:t('Settings','Asetukset'),close:t('Close','Sulje'),quote:t('Next quote','Seuraava ajatus'),engine:t('Choose search engine','Valitse hakukone'),rss:t('RSS Feeds','RSS-syötteet')})){
+ for(const [id,text] of Object.entries({appearance:t('Appearance','Ulkoasu'),notes:t('Notes','Muistiinpanot'),settings:t('Settings','Asetukset'),close:t('Close','Sulje'),quote:t('Next Quote','Seuraava ajatus'),engine:t('Choose Search Engine','Valitse hakukone'),rss:t('RSS Feeds','RSS-syötteet')})){
   const el=$('#'+id);el.title=text;el.setAttribute('aria-label',text);
-  if(['notes','tasks'].includes(id))el.querySelector('span').textContent=text;
+  if(['notes','appearance'].includes(id))el.querySelector('span').textContent=text;
  }
  $('#query').placeholder=t('Search the web or enter a URL','Hae verkosta tai kirjoita osoite');
  $('#query').setAttribute('aria-label',$('#query').placeholder);

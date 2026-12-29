@@ -1,13 +1,13 @@
 'use strict';
-// Unpacked extensions must be updated by their owner in Brave.
-const installedVersion=globalThis.chrome?.runtime?.getManifest?.().version||'1.5.0';
+// Unpacked extensions must be updated by their owner in Chrome or Brave.
+const installedVersion=globalThis.chrome?.runtime?.getManifest?.().version_name||'1.6.2';
 const releaseRepo='Legitti/New-Tab-by-Legitti';
 let checking=false;
 function newerVersion(version){
  if(!/^\d+\.\d+\.\d+$/.test(version))return false;
- const local=installedVersion.split('.').map(Number),remote=version.split('.').map(Number);
+ const local=installedVersion.split('-')[0].split('.').map(Number),remote=version.split('.').map(Number);
  for(let i=0;i<3;i++)if(remote[i]!==local[i])return remote[i]>local[i];
- return false;
+ return installedVersion.endsWith('-BETA');
 }
 function releaseStatus(manual=false){
  const result=read('releaseStatus',{}),alert=$('#updateAlert'),status=$('#releaseState');
@@ -15,7 +15,7 @@ function releaseStatus(manual=false){
  alert.hidden=!available;
  if(available){
   alert.href='https://github.com/'+releaseRepo+'/releases/latest';
-  alert.innerHTML=svg('download',16)+t('Update available','Päivitys saatavilla')+' · v'+result.version;
+  alert.innerHTML=svg('download',16)+t('Update Available','Päivitys saatavilla')+' · v'+result.version;
  }
  if(!status)return;
  $('#checkRelease').disabled=checking;
@@ -26,8 +26,8 @@ function releaseStatus(manual=false){
   const link=document.createElement('a');
   link.href=alert.href;link.target='_blank';link.rel='noopener noreferrer';
   link.textContent=t('Get v','Lataa v')+result.version;status.append(link);
- }else if(result.error)status.textContent=t('Check failed','Tarkistus epäonnistui');
- else if(manual||result.version)status.textContent=t('Up to date','Ajan tasalla');
+ }else if(result.error)status.textContent=t('Check Failed','Tarkistus epäonnistui');
+ else if(manual||result.version)status.textContent=t('Up to Date','Ajan tasalla');
 }
 async function checkRelease(manual=false){
  const cached=read('releaseStatus',{});

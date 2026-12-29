@@ -68,8 +68,13 @@ function engineList(list){
 }
 function menu(open){
  $('#engines').hidden=!open;$('#engine').setAttribute('aria-expanded',open);
- if(open)engineList($('#engines'));
+ if(open){
+  const box=$('#engines'),r=$('#search').getBoundingClientRect();
+  box.classList.toggle('above',innerHeight-r.bottom<innerHeight*.42&&r.top>innerHeight-r.bottom);
+  engineList(box);
+ }
 }
+$('#appearance').onclick=appearance;
 $('#rss').onclick=()=>feeds();
 $('#engine').onclick=()=>menu($('#engines').hidden);
 document.addEventListener('click',e=>{if(!e.target.closest('#engine,#engines'))menu(false)});
@@ -118,7 +123,7 @@ function tick(){
  $('#period').textContent=ampm?h>=12?'PM':'AM':'';
  $('#date').textContent=now.toLocaleDateString(t('en-US','fi-FI'),{weekday:'long',month:'long',day:'numeric'}).replace(/^./u,c=>c.toLocaleUpperCase('fi-FI'));
  $('#greet').textContent=(h<12?t('Good morning','Hyvää huomenta'):h<18?t('Good afternoon','Hyvää iltapäivää'):t('Good evening','Hyvää iltaa'))+(prefs.name?', ':'');
- $('#who').textContent=prefs.name;$('#bang').textContent=prefs.name?'!':'';
+ $('#who').textContent=prefs.name;$('#bang').textContent=prefs.name?'.':'';
  const day=Math.floor(Date.UTC(now.getFullYear(),now.getMonth(),now.getDate())/86400000);
  if(day!==quoteDay){quoteDay=day;randomQuote();displayQuote()}
 
@@ -229,7 +234,10 @@ function shortcuts(){
   b.onclick=()=>edit(i);
  });
 }
-function count(){$('#count').textContent=tasks.filter(t=>!t.done).length||''}
+function count(){
+ const pending=tasks.filter(task=>!task.done).length||'';
+ for(const badge of document.querySelectorAll('#count,#taskCount'))badge.textContent=pending;
+}
 const transferKey='legitti-new-tab';
 function selectionForm(data,restoring){
  const fields=[];
@@ -240,7 +248,7 @@ function selectionForm(data,restoring){
  }
  if(data.feeds)fields.push(['feeds','RSS ('+data.feeds.list.length+')',data.feeds.list.map(f=>new URL(f.address).hostname).join(', ')]);
  const action=restoring?t('Import','Tuo'):t('Export','Vie');
- panel(action+t(' Backup',' varmuuskopio'),'<p>'+(restoring?t('Selected items will replace your current data. Only import files you trust.','Valitut tiedot korvataan. Tuo vain luotettavia tiedostoja.'):t('Choose what to save in a local JSON file. Settings include your name and weather location.','Valitse JSON-tiedostoon tallennettavat tiedot. Asetukset sisältävät nimen ja sijainnin.'))+'</p>'+
+ panel(action+t(' Backup',' varmuuskopio'),'<p>'+(restoring?t('Selected items will replace your current data. Only import files you trust.','Valitut tiedot korvataan. Tuo vain luotettavia tiedostoja.'):t('Choose what to save in a local JSON file. Settings include your name and weather locations.','Valitse JSON-tiedostoon tallennettavat tiedot. Asetukset sisältävät nimen ja sijainnit.'))+'</p>'+
  fields.map(([id,label,detail])=>'<label class="row backupChoice"><span>'+label+'<small>'+esc(detail)+'</small></span><input type="checkbox" '+(restoring||!['notes','tasks','feeds'].includes(id)?'checked':'')+' value="'+id+'"></label>').join('')+
  '<p>'+t('Backups are unencrypted. Feed URLs can contain private keys.','Varmuuskopio on salaamaton. Syöteosoitteet voivat sisältää avaimia.')+'</p><p id="transferStatus" role="status"></p><div class="row"><button id="cancelTransfer">'+t("Back","Takaisin")+'</button><button class="gold" id="transfer">'+action+'</button></div>');
  $('#cancelTransfer').onclick=settings;
@@ -273,7 +281,7 @@ function selectionForm(data,restoring){
      write('feedName:'+old,null);write('feed:'+old,null);
     }
     for(const f of list)write('feedName:'+f.address,f.name||null);
-    write('rss',addresses);write('rotateNews',rotate);
+    write('newsPrefs',data.feeds.options);write('rss',addresses);write('rotateNews',rotate);
    }
   }catch{
    for(const [key,old] of changed.reverse())old===null?localStorage.removeItem(key):localStorage.setItem(key,old);
@@ -298,6 +306,7 @@ function validateBackup(data){
    if(typeof name!=='string'||name.length>48||typeof address!=='string'||!/^https?:\/\//i.test(address)||url(address)!==address||seen.has(address))throw Error();
    seen.add(address);return {name,address};
   })};
+  clean.feeds.options=newsPrefs(data.feeds.options??{},clean.feeds.list.map(f=>f.address));
  }
  if('settings' in data){
   const {name,city,weather,shortcuts,quote,unit,engine,theme:originalTheme,hiddenEngines=[],clock,motion=true,seconds=false,lang='en',source='auto'}=data.settings;
@@ -309,7 +318,17 @@ function validateBackup(data){
       !['en','fi'].includes(lang)||!Object.hasOwn(sources,source)||![weather,shortcuts,quote,motion,seconds].every(flag=>typeof flag==='boolean')||
      !Object.keys(engines).includes(engine)||!Object.hasOwn(options.theme,theme)||
      !['24 h','12 h'].includes(clock)||!['°C','°F'].includes(unit))throw Error();
-  clean.settings={hiddenEngines:[...new Set(hiddenEngines)],engineOrder:orderedEngines(data.settings.engineOrder??[]),name,motion,seconds,lang,source,city:city===null?null:{name:cityName,latitude,longitude},weather,shortcuts,quote,unit,engine,theme,clock};
+  if(data.settings.cities!==undefined&&!Array.isArray(data.settings.cities))throw Error();
+  const weatherInfo=data.settings.weatherInfo??true;
+  if(typeof weatherInfo!=='boolean')throw Error();
+  const visibility={};
+  for(const key of ['showClock','showSearch','showPins']){
+   visibility[key]=data.settings[key]??true;
+   if(typeof visibility[key]!=='boolean')throw Error();
+  }
+  const scale=data.settings.scale??100;
+  if(!uiScales.includes(scale))throw Error();
+  clean.settings={scale,...visibility,inlineNotes:data.settings.inlineNotes===true,weatherInfo,cities:savedCities(data.settings),sections:sectionOrder(data.settings.sections??[]),hiddenEngines:[...new Set(hiddenEngines)],engineOrder:orderedEngines(data.settings.engineOrder??[]),name,motion,seconds,lang,source,city:city===null?null:{name:cityName,latitude,longitude},weather,shortcuts,quote,unit,engine,theme,clock};
  }
  if('links' in data){
   if(!Array.isArray(data.links)||data.links.length>2000)throw Error();
@@ -351,7 +370,7 @@ function validateBackup(data){
 }
 function setupTransfer(){
  const file=$('#backupFile'),status=$('#backupStatus');
- $('#export').onclick=()=>selectionForm({settings:prefs,links,tasks,notes:read('notes',[]),feeds:{rotate:read('rotateNews',false),list:subscriptions().map(address=>({address,name:read('feedName:'+address,'')}))}},false);
+ $('#export').onclick=()=>selectionForm({settings:prefs,links,tasks,notes:read('notes',[]),feeds:{options:newsPrefs(),rotate:read('rotateNews',false),list:subscriptions().map(address=>({address,name:read('feedName:'+address,'')}))}},false);
  $('#import').onclick=()=>{file.value='';file.click()};
  file.onchange=async()=>{
   const chosen=file.files[0];if(!chosen)return;
@@ -371,8 +390,34 @@ async function request(url){
  if(!r.ok)throw Error('Weather service unavailable');
  return r.json();
 }
+function cityKey(c){return c.latitude+','+c.longitude}
+function savedCities(settings=prefs){
+ const cities=new Map();
+ for(const c of [...(settings.cities||[]),settings.city]){
+  if(!c)continue;
+  if(typeof c.name!=='string'||!c.name.trim()||c.name.length>256||!Number.isFinite(c.latitude)||Math.abs(c.latitude)>90||!Number.isFinite(c.longitude)||Math.abs(c.longitude)>180)throw Error();
+  cities.set(cityKey(c),{name:c.name,latitude:c.latitude,longitude:c.longitude});
+ }
+ return [...cities.values()];
+}
+function selectCity(city){
+ prefs.city=city;prefs.cities=savedCities();
+ choose('city',city);closePanel();notify(t('Location saved','Sijainti tallennettu'));
+}
 function places(){
- panel(t('Weather Location','Sääpaikkakunta'),'<form id="lookup"><input placeholder="'+t("City or town","Paikkakunta")+'" aria-label="'+t("City or town","Paikkakunta")+'" id="town" required minlength="2"><button class="gold" aria-label="'+t("Find city","Hae")+'">'+svg('magnifying-glass')+'</button></form><div id="results"></div><p><a href="https://open-meteo.com/">Open-Meteo</a> · GeoNames</p>');
+ panel(t('Weather Locations','Sääpaikkakunnat'),'<form id="lookup"><input placeholder="'+t("City or Town","Paikkakunta")+'" aria-label="'+t("City Or Town","Paikkakunta")+'" id="town" required minlength="2"><button class="gold" aria-label="'+t("Find City","Hae")+'">'+svg('magnifying-glass')+'</button></form><div id="results"></div><div id="cities"></div><p><a href="https://open-meteo.com/">Open-Meteo</a> · GeoNames</p>');
+ const cities=savedCities();
+ if(cities.length)$('#cities').innerHTML='<h3>'+t('Saved Locations','Tallennetut sijainnit')+'</h3>';
+ for(const city of cities){
+  const row=document.createElement('div'),active=prefs.city&&cityKey(city)===cityKey(prefs.city);
+  row.innerHTML='<button class="result" aria-pressed="'+!!active+'">'+svg(active?'check':'location-dot',15)+'<span>'+esc(city.name)+'<small>'+city.latitude.toFixed(4)+', '+city.longitude.toFixed(4)+'</small></span></button>'+rowButton('trash',esc(t('Remove ','Poista ')+city.name));
+  row.firstChild.onclick=()=>selectCity(city);
+  row.lastChild.onclick=()=>{
+   prefs.cities=cities.filter(c=>cityKey(c)!==cityKey(city));
+   choose('city',active?prefs.cities[0]||null:prefs.city);places();
+  };
+  $('#cities').append(row);
+ }
  $('#town').focus();
  $('#lookup').onsubmit=async e=>{
   e.preventDefault();const results=$('#results'),q=$('#town').value.trim();
@@ -387,7 +432,7 @@ function places(){
     const label=[...new Set([name,local].filter(Boolean))].join(' · ');
     const region=[...new Set([admin2,admin1,country].filter(x=>x&&x!==local&&x!==name))].join(', ');
     b.innerHTML='<b>'+esc(label)+'</b><small>'+esc(region)+' · '+latitude.toFixed(4)+', '+longitude.toFixed(4)+'</small>';
-    b.onclick=()=>{choose('city',{name,latitude,longitude});closePanel();notify(t('Location saved','Sijainti tallennettu'))};results.append(b);
+    b.onclick=()=>selectCity({name,latitude,longitude});results.append(b);
    }
   }catch{results.textContent=t('City search is unavailable. Please try again.','Haku epäonnistui. Yritä uudelleen.')}
  };
@@ -404,19 +449,29 @@ function condition(code,day){
  return ['Unknown','unknown'];
 }
 function temp(t){if(!Number.isFinite(t))return '—';return Math.round(prefs.unit==='°F'?t*1.8+32:t)+'°'}
+const uiScales=[80,90,100,110,120,125,135,150];
+function uiScale(){return (prefs.scale??100)/100}
+function applyScale(){
+ document.documentElement.style.setProperty('--ui',uiScale());
+ fit();
+}
 function render(){
+ applyScale();
  if(prefs.theme==='BlackFX'){prefs.theme='Black';save('prefs',prefs)}
  if(!$('#engines').hidden)engineList($('#engines'));
- localize();tick();count();shortcuts();drawPins();showNews();
+ layout();localize();tick();count();shortcuts();drawPins();showNews();
 
  $('#engine').innerHTML=svg(engines[prefs.engine][0],23)+svg('chevron-down',10);
- $('#engine').title=prefs.engine+t(' · Change search engine',' · Vaihda hakukone');
+ $('#engine').title=prefs.engine+t(' · Change Search Engine',' · Vaihda hakukone');
  $('#quote').hidden=!prefs.quote;$('#links').hidden=!prefs.shortcuts;lastChart=null;weather();
 }
 // Shrink only when the natural layout cannot fit the available height.
 const dashboard=$('#dashboard');
 function fit(){
- const scale=Math.min(1,innerHeight/Math.max(1,Math.ceil(parseFloat(getComputedStyle(dashboard).height))));
+ const main=$('main'),dock=$('body>header').getBoundingClientRect();
+ const contentBottom=main.offsetTop+main.offsetHeight-parseFloat(getComputedStyle(main).paddingBottom);
+ const aboveDock=Math.max(1,dock.top-10)/(uiScale()*Math.max(1,contentBottom));
+ const scale=Math.min(1,aboveDock,innerHeight/(uiScale()*Math.max(1,dashboard.offsetHeight)));
  dashboard.style.transform=scale===1?'none':'scale('+scale+')';
 }
 new ResizeObserver(fit).observe(dashboard);
@@ -429,3 +484,19 @@ window.addEventListener('storage',e=>{
 });
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){tick();weather()}});
 setInterval(()=>{if(!document.hidden){tick();weather()}},30000);
+
+// Chromium can select text inside form controls even with user-select disabled.
+document.addEventListener('selectionchange',()=>{
+ const field=document.activeElement;
+ if(!field?.matches('input,textarea')||field.closest('#noteForm,.editingPin'))return;
+ if(field.selectionStart!==field.selectionEnd){
+  const caret=field.selectionDirection==='backward'?field.selectionStart:field.selectionEnd;
+  field.setSelectionRange(caret,caret);
+ }
+});
+
+// Modal dialogs enter the top layer and can start their own selection.
+$('#modal').addEventListener('selectstart',e=>{
+ const target=e.target.nodeType===Node.TEXT_NODE?e.target.parentElement:e.target;
+ if(!target.closest('.noteBody,.noteActions b,#noteForm input,#noteForm textarea'))e.preventDefault();
+});

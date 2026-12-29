@@ -24,8 +24,24 @@ function reorder(items,a,b){
  if(start<0||end<0)return;
  items.splice(end,0,items.splice(start,1)[0]);
 }
+function notesPanel(showTasks,html,editingId){
+ panel(t('Notes','Muistiinpanot'),html);
+ const heading=$('#modal h2');
+ heading.innerHTML='<span class="notesTabs"><button id="notesTab" aria-pressed="'+!showTasks+'">'+svg('note-sticky',15)+t('Notes','Muistiinpanot')+'</button>'+
+  '<button id="tasksTab" aria-pressed="'+showTasks+'">'+svg('list-check',15)+t('Tasks','Tehtävät')+'<small id="taskCount"></small></button></span>';
+ count();
+ if(showTasks)$('#notesTab').onclick=()=>{
+  const text=$('#taskText').value;
+  openNotes();
+  $('#tasksTab').onclick=()=>{
+   const index=tasks.findIndex(task=>task.id===editingId);
+   todo(index);$('#taskText').value=text;
+  };
+ };
+ else $('#tasksTab').onclick=()=>todo();
+}
 function openNotes(){
- panel(t('Notes','Muistiinpanot'),'<div class="noteTools"><button id="quickPaste">'+svg('paste',16)+t('Paste','Liitä')+'</button><button class="gold" id="compose">'+svg('plus',14)+t('New Note','Uusi muistiinpano')+'</button></div><div class="collection" id="savedNotes"></div>');
+ notesPanel(false,'<div class="noteTools"><button id="quickPaste">'+svg('paste',16)+t('Paste','Liitä')+'</button><button class="gold" id="compose">'+svg('plus',14)+t('New Note','Uusi muistiinpano')+'</button></div><div class="collection" id="savedNotes"></div>');
  const list=$('#savedNotes');
  $('#compose').onclick=()=>compose();
  $('#quickPaste').onclick=()=>compose(null,true);
@@ -35,7 +51,7 @@ function openNotes(){
   if(!notes.length)list.innerHTML='<p>'+t('Save a link, color or snippet here. Your notes stay on this device.','Tallenna linkki, väri tai teksti. Muistiinpanot säilyvät tällä laitteella.')+'</p>';
   for(const item of notes){
    const card=document.createElement('article');card.className='noteCard';card.dataset.key=item.id;
-   card.innerHTML='<div class="noteActions">'+grab()+'<b>'+linked(item.title||'')+'</b>'+rowButton('thumbtack',item.pin?t('Unpin','Irrota'):t('Pin to dashboard','Kiinnitä etusivulle'))+rowButton('copy',t('Copy','Kopioi'))+rowButton('pen',t('Edit','Muokkaa'))+rowButton('trash',t('Delete','Poista'))+'</div><div class="noteBody">'+noteMarkup(item.text)+'</div><div class="chips"></div>';
+   card.innerHTML='<div class="noteActions">'+grab()+'<b>'+linked(item.title||'')+'</b>'+rowButton('thumbtack',item.pin?t('Unpin','Irrota'):t('Pin to Dashboard','Kiinnitä etusivulle'))+rowButton('copy',t('Copy','Kopioi'))+rowButton('pen',t('Edit','Muokkaa'))+rowButton('trash',t('Delete','Poista'))+'</div><div class="noteBody">'+noteMarkup(item.text)+'</div><div class="chips"></div>';
    const [,pin,copy,edit,remove]=card.querySelectorAll('button');
    pin.classList.toggle('on',!!item.pin);pin.onclick=()=>{togglePin(item.id);refresh()};
    copy.onclick=()=>copyText(noteClipboard(item.text));edit.onclick=()=>compose(item);
@@ -66,6 +82,48 @@ function noteClipboard(text){
 function noteMarkup(text){
  return linked(noteBullets(text)).replace(/^([ \t]*)• /gm,'$1<span class="noteBullet" aria-hidden="true"></span>');
 }
+function bindList(input,listButton,finish){
+ function line(){
+  const start=input.value.slice(0,input.selectionStart).lastIndexOf('\n')+1;
+  const end=input.value.indexOf('\n',input.selectionEnd);
+  const text=input.value.slice(start,end<0?undefined:end);
+  const prefix=text.match(/^[ \t]*[-•*] /)?.[0];
+  return {start,text,prefix};
+ }
+ const sync=()=>listButton.setAttribute('aria-pressed',String(!!line().prefix));
+ input.addEventListener('selectionchange',sync);
+ input.addEventListener('input',sync);
+ function insert(value,start,end){
+  input.focus();input.setSelectionRange(start,end);
+  if(!document.execCommand('insertText',false,value)){
+   input.setRangeText(value,start,end,'end');
+   input.dispatchEvent(new Event('input',{bubbles:true}));
+  }
+  sync();
+ }
+ listButton.onclick=()=>{
+  const {start,prefix}=line(),from=input.selectionStart,to=input.selectionEnd;
+  const lines=input.value.slice(start,to).split('\n');
+  const changed=lines.map(str=>prefix?str.replace(/^([ \t]*)[-•*] /,'$1'):str.replace(/^(?![ \t]*[-•*] )/,'• ')).join('\n');
+  if(from===to){
+   insert(prefix?'':'• ',start,start+(prefix?.length||0));
+   const caret=Math.max(start,from+(prefix?-prefix.length:2));
+   input.setSelectionRange(caret,caret);
+  }else insert(changed,start,to);
+  sync();
+ };
+ input.onkeydown=e=>{
+  if(e.key!=='Enter'||e.isComposing)return;
+  if(e.ctrlKey||e.metaKey){e.preventDefault();e.stopPropagation();finish();return}
+  const {start,prefix,text}=line();
+  if(!prefix||e.shiftKey||input.selectionStart<start+prefix.length)return;
+  e.preventDefault();
+  if(text.trim()===prefix.trim())insert('',start,start+text.length);
+  else insert('\n'+prefix.replace(/[-*]/,'•'),input.selectionStart,input.selectionEnd);
+ };
+ sync();
+ return sync;
+}
 function compose(item=null,paste=false){
  panel(item?t('Edit Note','Muokkaa muistiinpanoa'):t('New Note','Uusi muistiinpano'),
  '<form id="noteForm"><div class="noteHeading"><input id="noteTitle"  maxlength="160" placeholder="'+t('Title (optional)','Otsikko (valinnainen)')+'"><button type="button" id="listMode" aria-pressed="false">'+svg('list-check',15)+t('List','Lista')+'</button></div><textarea id="noteText"  spellcheck="false" rows="7" placeholder="'+t('Type or paste text here…','Kirjoita tai liitä tekstiä…')+'" required></textarea><div class="chips"></div><small id="saveState" role="status"></small><div class="row"><button id="pasteNote" type="button">'+svg('paste',15)+t('Paste','Liitä')+'</button><button type="button" id="cancelNote">'+t('Back','Takaisin')+'</button><button class="gold">'+svg('check',14)+t('Save','Tallenna')+'</button></div></form>');
@@ -91,42 +149,7 @@ function compose(item=null,paste=false){
    input.setRangeText(text,input.selectionStart,input.selectionEnd,'end');input.oninput();saveEdit();
   }catch{notify(t('Paste with Ctrl+V or Command+V','Liitä painamalla Ctrl+V tai Command+V'),true)}
  };
- const listButton=$('#listMode');
- function line(){
-  const start=input.value.slice(0,input.selectionStart).lastIndexOf('\n')+1;
-  const end=input.value.indexOf('\n',input.selectionEnd);
-  const text=input.value.slice(start,end<0?undefined:end);
-  const prefix=text.match(/^[ \t]*[-•*] /)?.[0];
-  return {start,text,prefix};
- }
- const sync=()=>listButton.setAttribute('aria-pressed',String(!!line().prefix));
- input.addEventListener('selectionchange',sync);
- input.addEventListener('input',sync);
- function insert(value,start,end){
-  input.focus();input.setSelectionRange(start,end);
-  if(!document.execCommand('insertText',false,value))input.setRangeText(value,start,end,'end');
-  input.oninput();sync();saveEdit();
- }
- listButton.onclick=()=>{
-  const {start,prefix}=line(),from=input.selectionStart,to=input.selectionEnd;
-  const lines=input.value.slice(start,to).split('\n');
-  const changed=lines.map(str=>prefix?str.replace(/^([ \t]*)[-•*] /,'$1'):str.replace(/^(?![ \t]*[-•*] )/,'• ')).join('\n');
-  if(from===to){
-   insert(prefix?'':'• ',start,start+(prefix?.length||0));
-   const caret=Math.max(start,from+(prefix?-prefix.length:2));
-   input.setSelectionRange(caret,caret);
-  }else insert(changed,start,to);
-  sync();
- };
- input.onkeydown=e=>{
-  if(e.key!=='Enter'||e.isComposing)return;
-  if(e.ctrlKey||e.metaKey){e.preventDefault();form.requestSubmit();return}
-  const {start,prefix,text}=line();
-  if(!prefix||e.shiftKey||input.selectionStart<start+prefix.length)return;
-  e.preventDefault();
-  if(text.trim()===prefix.trim())insert('',start,start+text.length);
-  else insert('\n'+prefix.replace(/[-*]/,'•'),input.selectionStart,input.selectionEnd);
- };
+ const sync=bindList(input,$('#listMode'),()=>form.requestSubmit());
  const status=$('#saveState');
  let lastText=input.value,lastTitle=title.value;
  function saveEdit(){
@@ -157,7 +180,7 @@ function compose(item=null,paste=false){
 }
 function todo(index=-1){
  if(tasks.some(x=>!x.id)){tasks.forEach(x=>x.id??=crypto.randomUUID());save('tasks',tasks)}
- panel(t('Tasks','Tehtävät'),'<form id="newTask"><div class="taskEntry"><input id="taskText" required maxlength="500" placeholder="'+t('Add a task…','Lisää tehtävä…')+'" autocomplete="off"><button class="gold" aria-label="'+t('Save','Tallenna')+'">'+svg(index<0?'plus':'check')+'</button></div></form><div class="collection" id="list"></div>');
+ notesPanel(true,'<form id="newTask"><div class="taskEntry"><input id="taskText" required maxlength="500" placeholder="'+t('Add a task…','Lisää tehtävä…')+'" autocomplete="off"><button class="gold" aria-label="'+t('Save','Tallenna')+'">'+svg(index<0?'plus':'check')+'</button></div></form><div class="collection" id="list"></div>',tasks[index]?.id);
  const input=$('#taskText'),list=$('#list'),editing=tasks[index];
  function update(){save('tasks',tasks);count();todo()}
  if(editing)input.value=editing.text;
@@ -170,7 +193,7 @@ function todo(index=-1){
  if(!tasks.length)list.innerHTML='<p>'+t('Your tasks stay on this device.','Tehtävät säilyvät tällä laitteella.')+'</p>';
  tasks.forEach(({text,id,done,pin},i)=>{
   const row=document.createElement('div');row.dataset.key=id;row.className='row task'+(done?' done':'');
-  row.innerHTML=grab()+'<input aria-label="'+t('Complete task','Merkitse tehdyksi')+'" type="checkbox" '+(done?'checked':'')+'><div class="taskCopy"><span>'+linked(text)+'</span></div>'+rowButton('pen',t('Edit','Muokkaa'))+rowButton('thumbtack',pin?t('Unpin','Irrota'):t('Pin','Kiinnitä'))+rowButton('trash',t('Delete','Poista'));
+  row.innerHTML=grab()+'<input aria-label="'+t('Complete Task','Merkitse tehdyksi')+'" type="checkbox" '+(done?'checked':'')+'><div class="taskCopy"><span>'+linked(text)+'</span></div>'+rowButton('pen',t('Edit','Muokkaa'))+rowButton('thumbtack',pin?t('Unpin','Irrota'):t('Pin','Kiinnitä'))+rowButton('trash',t('Delete','Poista'));
   const [,edit,pinner,remove]=row.querySelectorAll('button');
   row.querySelector('input').onchange=()=>{tasks[i].done=!done;update()};
   edit.onclick=()=>todo(i);pinner.classList.toggle('on',!!pin);
@@ -182,7 +205,7 @@ function todo(index=-1){
  input.focus();
 }
 $('#notes').onclick=openNotes;
-$('#tasks').onclick=()=>todo();
+
 window.addEventListener('storage',e=>{if(e.key==='notes')drawPins();if(e.key==='notes'&&$('#modal').open)$('#savedNotes')?.onrefresh()});
 function togglePin(id){
  const list=read('notes',[]),item=list.find(n=>n.id===id);
@@ -193,16 +216,16 @@ function togglePin(id){
 function drawPins(){
  const area=$('#stickies'),pins=read('notes',[]).filter(n=>n.pin);
  const floating=$('#placedPins');
- area.hidden=!pins.some(n=>!n.position);area.replaceChildren();floating.replaceChildren();
+ area.hidden=prefs.showPins===false||!pins.some(n=>!n.position);area.replaceChildren();floating.replaceChildren();
  for(const n of pins){
   const card=document.createElement('article');
-  card.innerHTML='<div>'+rowButton('thumbtack',t('Unpin','Irrota'))+'<button class="pinTitle">'+esc(n.title||t('Note','Muistiinpano'))+'</button>'+rowButton('pen',t('Edit here','Muokkaa tässä'))+rowButton('copy',t('Copy','Kopioi'))+'</div><p>'+noteMarkup(n.text)+'</p>';
+  card.innerHTML='<div>'+rowButton('thumbtack',t('Unpin','Irrota'))+'<button class="pinTitle">'+esc(n.title||t('Note','Muistiinpano'))+'</button>'+rowButton('pen',t('Edit Here','Muokkaa tässä'))+rowButton('copy',t('Copy','Kopioi'))+'</div><p>'+noteMarkup(n.text)+'</p>';
   const [unpin,edit,inline,copy]=card.querySelectorAll('button');
   unpin.onclick=()=>togglePin(n.id);edit.onclick=()=>compose(n);inline.onclick=()=>editPin(card,n);copy.onclick=()=>copyText(noteClipboard(n.text));
   const corner=document.createElement('span');
   corner.className='pinResize';corner.title=t('Drag to resize','Muuta kokoa vetämällä');
   card.append(corner);card.tabIndex=0;
-  card.setAttribute('aria-label',t('Pinned note','Kiinnitetty muistiinpano')+' · '+(n.title||n.text.slice(0,40)));
+  card.setAttribute('aria-label',t('Pinned Note','Kiinnitetty muistiinpano')+' · '+(n.title||n.text.slice(0,40)));
   (n.position?floating:area).append(card);
   movePin(card,n);
  }
@@ -210,7 +233,7 @@ function drawPins(){
 function editPin(card,note){
  card.onpointerdown=card.ondblclick=card.onkeydown=null;
  card.classList.add('editingPin');
- card.innerHTML='<div><input maxlength="160" class="inlineTitle" aria-label="'+t('Title','Otsikko')+'" placeholder="'+t('Title','Otsikko')+'">'+rowButton('check',t('Done','Valmis'))+'</div><textarea aria-label="'+t('Note','Muistiinpano')+'"></textarea>';
+ card.innerHTML='<div><input maxlength="160" class="inlineTitle" aria-label="'+t('Title','Otsikko')+'" placeholder="'+t('Title','Otsikko')+'">'+rowButton('list-check',t('List','Lista'))+rowButton('check',t('Done','Valmis'))+'</div><textarea aria-label="'+t('Note','Muistiinpano')+'"></textarea>';
  const title=card.querySelector('input'),body=card.querySelector('textarea');
  title.value=note.title||'';body.value=noteBullets(note.text);
  let previous=note;
@@ -229,20 +252,16 @@ function editPin(card,note){
   drawPins();
  }
  title.oninput=body.oninput=persist;
- card.querySelector('button').onclick=done;
+ const [listButton,doneButton]=card.querySelectorAll('button');
+ listButton.className='pinList';
+ const sync=bindList(body,listButton,done);
+ doneButton.onclick=done;
  card.onkeydown=e=>{
   if(e.key==='Escape'||(e.key==='Enter'&&(e.ctrlKey||e.metaKey||e.target===title))){
    e.preventDefault();done();return;
   }
-  if(e.target!==body||e.key!=='Enter'||e.shiftKey||e.isComposing)return;
-  const start=body.value.slice(0,body.selectionStart).lastIndexOf('\n')+1;
-  const line=body.value.slice(start,body.selectionStart);
-  if(!/^[-•*] /.test(line))return;
-  e.preventDefault();
-  const empty=!line.slice(2).trim()&&!body.value.slice(body.selectionEnd).split('\n')[0];
-  body.setRangeText(empty?'':'\n• ',empty?start:body.selectionStart,body.selectionEnd,'end');persist();
  };
- body.focus();body.setSelectionRange(body.value.length,body.value.length);
+ body.focus();body.setSelectionRange(body.value.length,body.value.length);sync();
 }
 function movePin(card,note){
  const floating=$('#placedPins');
@@ -263,7 +282,7 @@ function movePin(card,note){
   const height=Math.min(Math.max(96,box.height+(resizing?dy:0)),innerHeight-(resizing?box.top:0));
   const x=clamp((box.left+(resizing?0:dx))/Math.max(1,innerWidth-width));
   const y=clamp((box.top+(resizing?0:dy))/Math.max(1,innerHeight-height));
-  const position={x,y,width:Math.round(width),height:Math.round(height)};
+  const position={x,y,width:Math.round(width/uiScale()),height:Math.round(height/uiScale())};
   place(position);return position;
  }
  card.onpointerdown=e=>{

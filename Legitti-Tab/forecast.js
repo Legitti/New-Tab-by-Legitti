@@ -89,13 +89,15 @@ function summary(data,idx){
  const h=data.hourly,c=idx<0?data.current:Object.fromEntries(Object.entries(h).map(([k,arr])=>[k,arr[idx]]));
  const day=Math.max(0,data.daily.time.indexOf(c.time.slice(0,10))),skyInfo=condition(c.weather_code,c.is_day);
  return '<div class="conditions">'+sky(skyInfo,59)+'<span class="temp">'+temp(c.temperature_2m)+'<sup>'+prefs.unit[1]+'</sup></span><div class="data">'+esc(labelWeather(skyInfo[0]))+'<small>'+t('Feels like ','Tuntuu kuin ')+temp(c.apparent_temperature)+'</small></div></div>'+
- '<div class="metrics">'+svg('fa-high',12)+temp(data.daily.temperature_2m_max[day])+svg('fa-low',12)+temp(data.daily.temperature_2m_min[day])+svg('fa-drop',12)+Math.round(c.relative_humidity_2m)+'% '+svg('fa-wind',14)+speed(c.wind_speed_10m)+'</div><div class="sunRow">'+solar(data,c.time)+'<small>'+(idx<0?'':formatTime(c.time))+'</small></div>';
+ '<div class="metrics">'+svg('fa-high',12)+temp(data.daily.temperature_2m_max[day])+svg('fa-low',12)+temp(data.daily.temperature_2m_min[day])+svg('fa-drop',12)+Math.round(c.relative_humidity_2m)+'% '+svg('fa-wind',14)+speed(c.wind_speed_10m)+'</div><div class="sunRow">'+solar(data,c.time)+
+ '<a class="weatherRepo" target="_blank" rel="noopener noreferrer" href="https://github.com/Legitti/Weather-by-Legitti">'+svg('github',14)+'<span>Weather <b>by Legitti</b></span></a></div>';
 }
 let selectedHour='',lastChart;
 function showWeather(data,note=''){
- const location='<button class="place" title="'+t('Change location','Vaihda sijaintia')+'">'+svg('fa-pin',15)+'<span>'+esc(prefs.city?.name)+'</span>'+svg('chevron-down',10)+'</button>';
+ const location='<button class="place" title="'+t('Change Location','Vaihda sijaintia')+'">'+svg('fa-pin',15)+'<span>'+esc(prefs.city?.name)+'</span>'+svg('chevron-down',10)+'</button>';
  const previous=$('#hoursList')?.scrollLeft||0;
- let html='<div class="current">'+location+'<div id="summary"></div></div>';
+ const reload='<button id="reload" aria-label="'+t('Refresh Weather','Päivitä sää')+'">'+svg('rotate-right',15)+'</button>';
+ let html='<div class="current"><div class="weatherHead">'+location+'<small id="previewHour" hidden></small>'+reload+'</div><div id="summary"></div></div>';
  if(data){
   const h=data.hourly,start=Math.max(0,h.time.indexOf(data.current.time.slice(0,13)+':00'));
   const list=h.time.slice(start,start+24).map((time,i)=>{
@@ -113,8 +115,12 @@ function showWeather(data,note=''){
   }).join('');
   html+='<div class="hourPanel"><div class="hourTop">'+svg('fa-clock',15)+t('Hourly Forecast','Tuntiennuste')+'<button id="prev" aria-label="'+t('Earlier','Aiemmin')+'">'+svg('chevron-left',12)+'</button><button id="next" aria-label="'+t('Later','Myöhemmin')+'">'+svg('chevron-right',12)+'</button></div><div id="hoursList"><div id="hourTrack" class="'+(chart?'wet':'')+'">'+buttons+chart+'</div></div></div>';
  }
- $('#forecast').innerHTML=html+'<button id="reload" aria-label="'+t('Refresh weather','Päivitä sää')+'">'+svg('rotate-right',15)+'</button>';
- $('.place').onclick=places;$('#reload').onclick=()=>weather(true);
+ $('#forecast').innerHTML=html;
+ $('.place').onclick=places;$('#reload').onclick=()=>{
+  selectedHour='';
+  if($('#hoursList'))$('#hoursList').scrollLeft=0;
+  weather(true);
+ };
  $('#notice').textContent=note||(data?.fallback?t('Using Open-Meteo · Selected source unavailable','Käytössä Open-Meteo · Valittu lähde ei ole saatavilla'):'');
  if(!data)return;
  const scroll=$('#hoursList'),hours=[...scroll.querySelectorAll('.hour')];
@@ -122,6 +128,8 @@ function showWeather(data,note=''){
   selectedHour=idx<0?'':data.hourly.time[idx];
   for(const b of hours)b.setAttribute('aria-pressed',String(+b.dataset.idx===idx));
   $('#summary').innerHTML=summary(data,idx);
+  $('#previewHour').hidden=idx<0;
+  $('#previewHour').textContent=idx<0?'':formatTime(selectedHour);
   if(idx>=0){
    const current=Object.fromEntries(Object.entries(data.hourly).map(([key,v])=>[key,v[idx]]));
    const stamp=current.time;
@@ -160,10 +168,11 @@ function showWeather(data,note=''){
 let seq=0,loading='',shown='';
 async function weather(force=false){
  $('#weather').hidden=!prefs.weather;
+ $('#weather').classList.toggle('compact',prefs.weatherInfo===false);
  if(!prefs.weather||!prefs.city){
   wallpaper(null);seq++;loading=shown=selectedHour='';lastChart=null;
   $('#weather').classList.add('setup');
-  $('#forecast').innerHTML='<button class="place">'+svg('fa-pin',16)+t('Choose a weather location','Valitse sääpaikkakunta')+svg('chevron-down',11)+'</button>';
+  $('#forecast').innerHTML='<button class="place">'+svg('fa-pin',16)+t('Choose a Weather Location','Valitse sääpaikkakunta')+svg('chevron-down',11)+'</button>';
   $('#notice').textContent='';$('.place').onclick=places;return;
  }
  $('#weather').classList.remove('setup');

@@ -6,7 +6,7 @@ html,body{margin:0;height:100%;overflow:clip;overscroll-behavior:none;user-selec
 html{font:15px Comfortaa,system-ui,sans-serif}
 *{scrollbar-width:none}
 *::-webkit-scrollbar{display:none}
-input,textarea{user-select:text;-webkit-user-select:text}
+#noteForm :is(input,textarea),.editingPin :is(input,textarea){user-select:text;-webkit-user-select:text}
 img,a{-webkit-user-drag:none}
 #dashboard{min-height:100dvh;display:flex;flex-direction:column;align-items:center;transform-origin:top center}
 #landscape{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:-1}
@@ -370,10 +370,10 @@ dialog:has(#preferences){width:min(455px,95vw);padding:22px 24px}
 #preferences summary::after{content:'';margin-left:auto;width:7px;height:7px;transform:rotate(45deg);border:solid var(--a);border-width:0 2px 2px 0;transition:transform .18s}
 #preferences summary:has(small)::after{margin-left:4px}
 #preferences details[open] summary::after{transform:rotate(225deg)}
-#preferences input[type=checkbox]{appearance:none;width:40px;height:23px;background:#333;border:1px solid #555;border-radius:25px;padding:3px;margin:0;transition:background .16s}
-#preferences input[type=checkbox]::before{content:'';display:block;width:15px;height:15px;border-radius:50%;background:white;transition:transform .16s}
-#preferences input:checked{background:var(--a);border-color:var(--a)}
-#preferences input:checked::before{background:black;transform:translateX(17px)}
+:is(#preferences,#looks,#feed) input[type=checkbox]{appearance:none;width:40px;height:23px;background:#333;border:1px solid #555;border-radius:25px;padding:3px;margin:0;transition:background .16s}
+:is(#preferences,#looks,#feed) input[type=checkbox]::before{content:'';display:block;width:15px;height:15px;border-radius:50%;background:white;transition:transform .16s}
+:is(#preferences,#looks,#feed) input:checked{background:var(--a);border-color:var(--a)}
+:is(#preferences,#looks,#feed) input:checked::before{background:black;transform:translateX(17px)}
 #preferences .weatherCredit{line-height:1.75}
 #done{border-radius:15px}
 select option{background:#090909;color:#fff}
@@ -452,3 +452,129 @@ footer{padding-bottom:18px}
 #updateRow{display:flex;align-items:center;justify-content:space-between;font-size:13px;gap:8px;margin:12px 2px 0}
 #checkRelease{padding-block:5px;gap:8px}
 #releaseState{color:var(--dim);text-align:right}
+
+/* Dashboard and weather */
+main{padding-block:26px 84px}
+main #quote{max-width:96%;margin:0 auto}
+#engines.above{top:auto;bottom:calc(100% + 8px)}
+.weatherHead{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.weatherHead #reload{position:static;width:32px;height:32px;padding:0;justify-content:center;flex:none}
+.weatherHead .place{min-width:0;max-width:calc(100% - 38px)}
+.weatherHead .place span{min-width:0}
+#weather.compact :is(.metrics,.sunRow,.data small){display:none}
+#weather.compact .conditions{margin-bottom:0}
+#cities>div{display:flex;align-items:center;gap:6px}
+#cities .result{flex:1}
+#cities .result span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#cities small{display:block;color:var(--dim);margin-top:5px}
+#cities [aria-pressed=true]{color:var(--a);background:#f9b42010}
+#cities button:last-child{padding:10px}
+#preferences .brand{width:fit-content;margin:18px auto 0;font-size:15px}
+#preferences .weatherCredit{margin-top:4px}
+#preferences details .repo{padding:6px 0;font-size:13px}
+dialog:has(#looks){width:min(475px,96vw);padding:20px 24px}
+#looks .row,.sectionRow{font-size:14px}
+#looks h3,#cities h3{font-size:14px;color:var(--a);margin:18px 0 6px}
+#themes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#themes button{position:relative;background:black;border:1px solid #ffffff36;overflow:hidden;border-radius:15px}
+#themes canvas{display:block;width:100%;height:clamp(64px,11vh,108px);object-fit:cover}
+#themes span{position:absolute;inset:auto 0 0;padding:24px 12px 9px;display:flex;align-items:center;justify-content:space-between;font-size:13px;font-weight:700;background:linear-gradient(transparent,#000e)}
+#themes button[aria-pressed=true]{border-color:var(--a);color:var(--a)}
+#themes button[aria-pressed=false] svg{visibility:hidden}
+#order{max-height:39vh;overflow:auto}
+.sectionRow{display:flex;gap:10px;align-items:center;min-height:39px}
+.sectionRow>svg,.sectionRow .grip:hover{color:var(--a)}
+#looks #order input{margin-left:auto}
+.inlineNotes #stickies{position:static;width:100%;flex-direction:row;max-height:160px}
+.inlineNotes #stickies article{flex:1 0 215px}
+#preferences a.brand{color:white}
+.noteActions b{user-select:text}
+
+.sectionRow .grip{padding:10px 6px}
+.sectionRow.moving{opacity:.55}
+input,textarea,select{user-select:none;-webkit-user-select:none}
+input::selection,textarea::selection{background:transparent}
+:is(#noteForm,.editingPin) :is(input,textarea)::selection,.noteBody::selection{background:#f9b42070}
+@media(max-width:750px){#forecast .current{width:100%}}
+@media(max-height:760px){main{padding-block:12px 68px}}
+
+/* Live appearance panel */
+dialog[open]:has(#looks){position:fixed;inset:0 max(14px,2vw) 0 auto;margin:auto 0;width:min(400px,94vw);max-height:94dvh;background:#050505ea}
+dialog:has(#looks)::backdrop{background:transparent;backdrop-filter:none}
+body:has(dialog[open] #looks) :is(header,#placedPins,#updateAlert){visibility:hidden}
+body:has(dialog[open] #looks) #dashboard{width:calc(100% - 445px)}
+body:has(dialog[open] #looks) main{width:min(780px,94%);padding-block:20px}
+body:has(dialog[open] #looks) #stickies{position:static;width:100%;flex-direction:row}
+@media(max-width:1210px){
+ body:has(dialog[open] #looks) #dashboard{visibility:hidden}
+}
+@media(max-width:660px){
+ dialog[open]:has(#looks){inset:auto 0 0;margin:0 auto;width:100%;max-height:68dvh;border-radius:22px 22px 0 0}
+ header nav button:is(:hover,:focus-visible) span{display:none}
+}
+#looks .row{margin:12px 0}
+#looks h3{margin-top:14px}
+#themes canvas{height:clamp(58px,10vh,90px)}
+#preferences #appInfo{display:flex;align-items:center;justify-content:space-between;margin:20px 2px 6px}
+#appInfo .brand{margin:0;gap:6px}
+#appInfo .brand small{display:block;color:var(--dim);font-size:11px;margin-top:5px;font-weight:400}
+#appInfo .project{padding:9px;color:#ddd}
+#appInfo .project:hover{color:var(--a)}
+#preferences #updateRow{margin:0 2px;padding:6px 0 2px}
+#checkRelease{font-size:13px}
+#releaseState{font-size:12px}
+#preferences details .weatherCredit{text-align:left;margin:6px 0}
+#feed label.row{margin:9px 0;font-size:14px}
+#feed label:has(.showFeed){margin-top:16px}
+#news .story{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center}
+.story+.story{border-top:1px solid #f9b42045}
+.story:has(input:not(:checked)) .post{opacity:.64}
+.stamp{color:var(--dim)}
+
+/* Scale the controls independently of the full-viewport sky. */
+:root{--ui:1}
+#dashboard,body>header,#placedPins,#modal,#updateAlert,body>#toast{zoom:var(--ui)}
+#dashboard{min-height:calc(100dvh / var(--ui))}
+#modal{max-height:calc(92dvh / var(--ui));max-width:calc(96vw / var(--ui))}
+#modal:has(#looks){max-height:calc(94dvh / var(--ui))}
+body:has(dialog[open] #looks) #dashboard{width:calc(100% - 445px)}
+@media(max-width:660px){#modal:has(#looks){max-height:calc(68dvh / var(--ui))}}
+#dashboard main{max-width:96%}
+#order .sectionDrag{display:flex;align-items:center;gap:12px;padding:12px 10px;flex:1;cursor:grab;touch-action:none;border-radius:12px}
+.sectionDrag svg{color:var(--a)}
+.sectionDrag:hover{background:#f9b42010}
+.moving .sectionDrag{cursor:grabbing}
+#feedOptions{margin:12px 0}
+#feedInterval,#looks #uiScale{width:108px;padding:8px 12px;border-radius:12px;border:1px solid #f9b42088;background:#080808;font-size:14px}
+
+.sunRow{gap:10px;justify-content:space-between;line-height:18px}
+.solar,#previewHour{white-space:nowrap;flex:none}
+#previewHour{color:var(--a);margin-left:auto}
+.weatherRepo,.weatherRepo:hover{display:inline-flex;align-items:center;gap:5px;font-size:12px;white-space:nowrap;color:#fafafa;text-decoration:none;transition:none}
+.weatherRepo b{color:var(--a)}
+.editingPin button.pinList{color:#ddd;border-radius:8px}
+.editingPin button.pinList[aria-pressed=true]{color:var(--a);background:#f9b42021}
+#modal,#modal *{-webkit-user-select:none;user-select:none}
+#modal :is(.noteBody,.noteBody *,.noteActions b,.noteActions b *,#noteForm input,#noteForm textarea){-webkit-user-select:text;user-select:text}
+#modal :is(#preferences,#looks,#feed,#list) *::selection{background:transparent}
+
+/* Follow the forecast height as precipitation rows appear and disappear. */
+@media(min-width:751px){
+ #forecast:has(.hourPanel) .current{align-self:stretch;display:flex;flex-direction:column;padding-bottom:5px}
+ #forecast .weatherHead{margin-top:-2px}
+ #summary{flex:1;display:flex;flex-direction:column;justify-content:center}
+ #summary .conditions{flex:2 0 auto;margin:5px 0}
+ #summary .conditions>svg{width:66px;height:66px}
+ #summary .metrics{flex:1 0 auto;min-height:20px}
+ #summary .sunRow{margin-top:10px}
+ #weather.compact #summary{padding-bottom:26px}
+}
+
+.notesTabs{display:flex;align-items:center;gap:4px;padding:3px;border:1px solid var(--line);border-radius:16px;background:#070707}
+.notesTabs button{padding:10px 13px;border-radius:12px;gap:8px;font-size:14px;color:#ccc;font-weight:700}
+.notesTabs button[aria-pressed=true]{background:#f9b4201c;color:var(--a)}
+.notesTabs button:hover{color:var(--a)}
+#taskCount{background:var(--a);color:black;font-size:11px;font-weight:700;border-radius:20px;padding:3px 6px}
+#taskCount:empty{display:none}
+@media(max-width:440px){.notesTabs button{font-size:12px;padding:9px 6px;gap:4px}.notesTabs svg{display:none}}
+#modal:has(.notesTabs) #toast{position:static;transform:none;margin:12px auto 0;max-width:100%}

@@ -150,12 +150,12 @@ document.addEventListener('visibilitychange',()=>{
  else{lastPaint=null;wallpaper(activeSky)}
 });
 
-function landscape(theme,state){
- const canvas=document.querySelector('#mountains'),skyCanvas=document.querySelector('#skyLight');
+function landscape(theme,state,preview){
+ const canvas=preview?document.createElement('canvas'):document.querySelector('#mountains'),skyCanvas=preview||document.querySelector('#skyLight');
  const {light,day,arc,cover,warmth,phase,wet,fog}=state;
  let seed=76241;
  const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
- const w=innerWidth,h=innerHeight,d=Math.min(devicePixelRatio,2);
+ const w=preview?preview.width:innerWidth,h=preview?preview.height:innerHeight,d=preview?1:Math.min(devicePixelRatio,2);
  let c=skyCanvas.getContext('2d');
  skyCanvas.width=w*d;skyCanvas.height=h*d;c.scale(d,d);
  const gray=theme==='Graphite',cold=wet||fog,muted=gray||cold||cover>.8;
@@ -208,7 +208,7 @@ function landscape(theme,state){
   }
   c.beginPath();c.arc(0,0,Math.max(1,m-.65),0,7);c.fill();c.restore();
  }
- clouds(state,gray);
+ if(!preview)clouds(state,gray);
  c=canvas.getContext('2d');canvas.width=w*d;canvas.height=h*d;c.scale(d,d);
  function tree(x,y,s){
   c.beginPath();c.moveTo(x,y-s);
@@ -251,4 +251,5 @@ function landscape(theme,state){
  });
  const fade=c.createLinearGradient(0,h*.68,0,h);fade.addColorStop(0,'#0000');fade.addColorStop(1,'black');
  c.fillStyle=fade;c.fillRect(0,0,w,h);
+ if(preview)preview.getContext('2d').drawImage(canvas,0,0);
 }
