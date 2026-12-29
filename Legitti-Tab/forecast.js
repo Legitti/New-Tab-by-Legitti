@@ -79,7 +79,7 @@ function solar(data,stamp){
  const events=['sunrise','sunset'].flatMap(kind=>(d[kind]||[]).filter(time=>time&&time>stamp).map(time=>({time,kind}))).sort((a,b)=>a.time.localeCompare(b.time));
  if(!events.length)return '';
  const {kind,time}=events[0],label=kind==='sunrise'?t('Sunrise','Auringonnousu'):t('Sunset','Auringonlasku');
- return '<span class="solar" title="'+label+'" aria-label="'+label+' '+formatTime(time)+'">'+svg('fa-'+kind,18)+formatTime(time)+'</span>';
+ return '<span class="solar" data-tip="'+label+'" aria-label="'+label+' '+formatTime(time)+'">'+svg('fa-'+kind,18)+formatTime(time)+'</span>';
 }
 function speed(v){
  if(!Number.isFinite(v))return '—';
@@ -88,13 +88,13 @@ function speed(v){
 function summary(data,idx){
  const h=data.hourly,c=idx<0?data.current:Object.fromEntries(Object.entries(h).map(([k,arr])=>[k,arr[idx]]));
  const day=Math.max(0,data.daily.time.indexOf(c.time.slice(0,10))),skyInfo=condition(c.weather_code,c.is_day);
- return '<div class="conditions">'+sky(skyInfo,59)+'<span class="temp">'+temp(c.temperature_2m)+'<sup>'+prefs.unit[1]+'</sup></span><div class="data">'+esc(labelWeather(skyInfo[0]))+'<small>'+t('Feels like ','Tuntuu kuin ')+temp(c.apparent_temperature)+'</small></div></div>'+
+ return '<div class="conditions">'+sky(skyInfo,59)+'<span class="temp">'+temp(c.temperature_2m).replace('°','')+'<sup>'+prefs.unit+'</sup></span><div class="data">'+esc(labelWeather(skyInfo[0]))+'<small>'+t('Feels like ','Tuntuu kuin ')+temp(c.apparent_temperature)+'</small></div></div>'+
  '<div class="metrics">'+svg('fa-high',12)+temp(data.daily.temperature_2m_max[day])+svg('fa-low',12)+temp(data.daily.temperature_2m_min[day])+svg('fa-drop',12)+Math.round(c.relative_humidity_2m)+'% '+svg('fa-wind',14)+speed(c.wind_speed_10m)+'</div><div class="sunRow">'+solar(data,c.time)+
  '<a class="weatherRepo" target="_blank" rel="noopener noreferrer" href="https://github.com/Legitti/Weather-by-Legitti">'+svg('github',14)+'<span>Weather <b>by Legitti</b></span></a></div>';
 }
 let selectedHour='',lastChart;
 function showWeather(data,note=''){
- const location='<button class="place" title="'+t('Change Location','Vaihda sijaintia')+'">'+svg('fa-pin',15)+'<span>'+esc(prefs.city?.name)+'</span>'+svg('chevron-down',10)+'</button>';
+ const location='<button class="place" data-tip="'+t('Change Location','Vaihda sijaintia')+'">'+svg('fa-pin',15)+'<span>'+esc(prefs.city?.name)+'</span>'+svg('chevron-down',10)+'</button>';
  const previous=$('#hoursList')?.scrollLeft||0;
  const reload='<button id="reload" aria-label="'+t('Refresh Weather','Päivitä sää')+'">'+svg('rotate-right',15)+'</button>';
  let html='<div class="current"><div class="weatherHead">'+location+'<small id="previewHour" hidden></small>'+reload+'</div><div id="summary"></div></div>';
@@ -111,7 +111,7 @@ function showWeather(data,note=''){
   const buttons=list.map((v,i)=>{
    const snow=v.sky[1]==='snow',wet=v.rain>=50,mm=v.mm,imperial=prefs.unit==='°F';
    const amount=mm>=(imperial ? .254:.1)?(imperial?mm/25.4:mm).toLocaleString(t('en-US','fi-FI'),{maximumFractionDigits:imperial?2:1})+(imperial?' in':' mm'):'';
-   return '<button class="hour" data-idx="'+(i?start+i:-1)+'" title="'+esc(labelWeather(v.sky[0]))+'"><small>'+(i?formatTime(v.time):t('Now','Nyt'))+'</small>'+sky(v.sky,38)+'<b>'+temp(v.degrees)+'</b><span class="chance '+(wet?'likely':'')+'">'+svg(snow?'fa-snow':'fa-drop',12)+(v.rain==null?'—':v.rain+'%')+'</span><small>'+speed(v.wind)+'</small>'+(amount?'<small>'+amount+'</small>':'')+'</button>';
+   return '<button class="hour" data-idx="'+(i?start+i:-1)+'" data-tip="'+esc(labelWeather(v.sky[0]))+'"><small>'+(i?formatTime(v.time):t('Now','Nyt'))+'</small>'+sky(v.sky,38)+'<b>'+temp(v.degrees)+'</b><span class="chance '+(wet?'likely':'')+'">'+svg(snow?'fa-snow':'fa-drop',12)+(v.rain==null?'—':v.rain+'%')+'</span><small>'+speed(v.wind)+'</small>'+(amount?'<small>'+amount+'</small>':'')+'</button>';
   }).join('');
   html+='<div class="hourPanel"><div class="hourTop">'+svg('fa-clock',15)+t('Hourly Forecast','Tuntiennuste')+'<button id="prev" aria-label="'+t('Earlier','Aiemmin')+'">'+svg('chevron-left',12)+'</button><button id="next" aria-label="'+t('Later','Myöhemmin')+'">'+svg('chevron-right',12)+'</button></div><div id="hoursList"><div id="hourTrack" class="'+(chart?'wet':'')+'">'+buttons+chart+'</div></div></div>';
  }

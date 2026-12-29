@@ -225,14 +225,19 @@ strip.onlostpointercapture=strip.onpointercancel=e=>{if(e.pointerId===drag?.id)f
 window.addEventListener('blur',()=>finishDrag());
 window.addEventListener('resize',()=>finishDrag());
 document.addEventListener('keydown',e=>{if(e.key==='Escape')finishDrag()});
+function editShortcut(e){
+ const anchor=e.target.closest('.shortcut a');
+ if(!anchor||drag?.ghost)return;
+ e.preventDefault();
+ edit([...strip.children].indexOf(anchor.parentElement));
+}
+strip.addEventListener('contextmenu',editShortcut);
+strip.addEventListener('keydown',e=>{if(e.key==='F2')editShortcut(e)});
 function shortcuts(){
  finishDrag();
- $('#links').innerHTML=links.map(([name,href,icon])=>'<div class="shortcut"><a draggable="false" aria-keyshortcuts="Alt+ArrowLeft Alt+ArrowRight" href="'+esc(href)+'"><span>'+svg(icon==='auto'?autoIcon(href):icon,24)+'</span><label>'+esc(name)+'</label></a><button class="edit" title="'+t("Edit ","Muokkaa ")+esc(name)+'">'+svg('pen',11)+'</button></div>').join('')+
- '<div class="shortcut"><button id="add"><span>'+svg('plus',20)+'</span>'+t('Add','Lisää')+'</button></div>';
+ strip.innerHTML=links.map(([name,href,icon])=>'<div class="shortcut"><a draggable="false" aria-keyshortcuts="F2 Alt+ArrowLeft Alt+ArrowRight" href="'+esc(href)+'" data-tip="'+esc(name)+'" data-hint="'+t('Right-click to edit','Muokkaa hiiren oikealla painikkeella')+'"><span>'+svg(icon==='auto'?autoIcon(href):icon,24)+'</span><label>'+esc(name)+'</label></a></div>').join('')+
+ '<div class="shortcut"><button id="add" data-tip="'+t('Add or Manage Shortcuts','Lisää tai hallitse pikakuvakkeita')+'"><span>'+svg('plus',20)+'</span>'+t('Add','Lisää')+'</button></div>';
  $('#add').onclick=()=>edit(links.length);
- document.querySelectorAll('.shortcut .edit').forEach((b,i)=>{
-  b.onclick=()=>edit(i);
- });
 }
 function count(){
  const pending=tasks.filter(task=>!task.done).length||'';
@@ -462,7 +467,7 @@ function render(){
  layout();localize();tick();count();shortcuts();drawPins();showNews();
 
  $('#engine').innerHTML=svg(engines[prefs.engine][0],23)+svg('chevron-down',10);
- $('#engine').title=prefs.engine+t(' · Change Search Engine',' · Vaihda hakukone');
+ $('#engine').dataset.tip=prefs.engine+t(' · Change Search Engine',' · Vaihda hakukone');
  $('#quote').hidden=!prefs.quote;$('#links').hidden=!prefs.shortcuts;lastChart=null;weather();
 }
 // Shrink only when the natural layout cannot fit the available height.

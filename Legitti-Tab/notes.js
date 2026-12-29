@@ -14,7 +14,7 @@ function migrateNotes(){
   tasks=cleaned;
  }catch{
   // Keep the original tasks available if the profile has run out of space.
-  $('#notes').title=t('Storage full. Free space and reload to move task notes.','Tallennustila täynnä. Vapauta tilaa ja lataa sivu uudelleen.');
+  $('#notes').dataset.tip=t('Storage full. Free space and reload to move task notes.','Tallennustila täynnä. Vapauta tilaa ja lataa sivu uudelleen.');
  }
 }
 migrateNotes();
@@ -223,7 +223,7 @@ function drawPins(){
   const [unpin,edit,inline,copy]=card.querySelectorAll('button');
   unpin.onclick=()=>togglePin(n.id);edit.onclick=()=>compose(n);inline.onclick=()=>editPin(card,n);copy.onclick=()=>copyText(noteClipboard(n.text));
   const corner=document.createElement('span');
-  corner.className='pinResize';corner.title=t('Drag to resize','Muuta kokoa vetämällä');
+  corner.className='pinResize';corner.dataset.tip=t('Drag to resize','Muuta kokoa vetämällä');
   card.append(corner);card.tabIndex=0;
   card.setAttribute('aria-label',t('Pinned Note','Kiinnitetty muistiinpano')+' · '+(n.title||n.text.slice(0,40)));
   (n.position?floating:area).append(card);

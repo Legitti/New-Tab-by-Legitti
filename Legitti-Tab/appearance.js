@@ -43,7 +43,7 @@ function appearance(){
  function rows(){
   list.innerHTML=sectionOrder().map(id=>{
    const i=sections.indexOf(id),flag=flags[id],on=id==='ticker'?read('rotateNews',false):prefs[flag]!==false;
-   return '<div class="sectionRow" data-key="'+id+'"><span class="sectionDrag" tabindex="0" title="'+t('Drag or use Alt + Up/Down','Vedä tai paina Alt + ylös/alas')+'">'+svg(icons[i],15)+names[i]+'</span><input type="checkbox" aria-label="'+names[i]+'" '+(on?'checked':'')+'></div>';
+   return '<div class="sectionRow" data-key="'+id+'"><span class="sectionDrag" tabindex="0" data-tip="'+t('Drag or use Alt + Up/Down','Vedä tai paina Alt + ylös/alas')+'">'+svg(icons[i],15)+names[i]+'</span><input type="checkbox" aria-label="'+names[i]+'" '+(on?'checked':'')+'></div>';
   }).join('');
  }
  rows();

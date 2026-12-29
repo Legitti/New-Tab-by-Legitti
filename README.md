@@ -2,7 +2,7 @@
 
 A black and gold new tab for Chrome and Brave on desktop. Check the next few hours of weather, open your favorite sites, or save a quick note without leaving the page.
 
-**[Download v1.6.2 for Chrome and Brave](https://github.com/Legitti/New-Tab-by-Legitti/releases/download/v1.6.2/New-Tab-by-Legitti-1.6.2.zip)** · [Release notes and checksum](https://github.com/Legitti/New-Tab-by-Legitti/releases/tag/v1.6.2)
+**[Download v1.6.3 for Chrome and Brave](https://github.com/Legitti/New-Tab-by-Legitti/releases/download/v1.6.3/New-Tab-by-Legitti-1.6.3.zip)** · [Release notes and checksum](https://github.com/Legitti/New-Tab-by-Legitti/releases/tag/v1.6.3)
 
 ![City skyline with a clock, shortcuts and a sample hourly forecast](docs/dashboard.png)
 
@@ -24,6 +24,7 @@ To update an existing installation, replace the files in the same folder and cli
 - **Headlines** · Connect RSS or Atom feeds, rename them and enable rotating headlines. Choose publication times, dashboard visibility and refresh intervals separately for each feed. Hide individual stories without removing them from the reader. Scroll over a headline to go back or forward.
 - **Notes and tasks** · Switch tabs inside Notes. The badge counts unfinished tasks.
 - **Pinned notes** · Click the pencil to edit a note directly on the dashboard. Drag to move it, resize from the corner or click its title for the full editor. Notes save as you type. Copy a color from its swatch or a list as plain text.
+- **Shortcuts** · Click to open a site. Right-click a shortcut or focus it and press **F2** to edit it. You can also use **Add → Manage Shortcuts**.
 - **Organization** · Drag shortcuts, search engines, tasks and notes into order. Hide search engines in Settings. Press `/` when the page has focus to search.
 - **Updates** · New Tab checks GitHub daily while in use. You can also select **Check for Updates** in Settings. A notice links to the latest stable release. Install updates manually using the instructions above.
 

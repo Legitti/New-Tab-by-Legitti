@@ -27,8 +27,8 @@ function notify(msg,error=false,undo){
  if(!reduced.matches)box.animate([{opacity:0,translate:'0 -8px'},{opacity:1,translate:'0 0'}],180);
  toastTimer=setTimeout(()=>box.hidden=true,undo?5500:error?4000:2300);
 }
-function rowButton(id,label){return '<button type="button" aria-label="'+label+'" title="'+label+'">'+svg(id,15)+'</button>'}
-function grab(){return '<button type="button" class="grip" aria-label="'+t('Reorder','Järjestä')+'" title="'+t('Drag or use Alt + Up/Down','Vedä tai paina Alt + ylös/alas')+'">'+svg('grip-vertical',14)+'</button>'}
+function rowButton(id,label){return '<button type="button" aria-label="'+label+'" data-tip="'+label+'">'+svg(id,15)+'</button>'}
+function grab(){return '<button type="button" class="grip" aria-label="'+t('Reorder','Järjestä')+'" data-tip="'+t('Drag or use Alt + Up/Down','Vedä tai paina Alt + ylös/alas')+'">'+svg('grip-vertical',14)+'</button>'}
 function sortable(list,move,selector='.grip'){
  const rows=()=>Array.from(list.querySelectorAll(':scope > [data-key]'));
  list.onkeydown=e=>{
@@ -106,9 +106,16 @@ async function copyText(value){
 function edit(i){
  const [name='',href='',saved='auto']=links[i]||[];
  const icon=Object.hasOwn(generic,saved)?saved:'auto';
- panel(name?t('Edit Shortcut','Muokkaa pikakuvaketta'):t('Add Shortcut','Lisää pikakuvake'),'<form id="edit"><label>'+t('Website','Verkkosivu')+'<input autocomplete="off" required id="address" placeholder="example.com" value="'+esc(href)+'"></label><div class="feedback" id="detected"></div><label>'+t('Name','Nimi')+'<input id="name" maxlength="24" value="'+esc(name)+'"></label>'+
+ panel(name?t('Edit Shortcut','Muokkaa pikakuvaketta'):t('Add Shortcut','Lisää pikakuvake'),'<form id="edit"><label>'+t('Website','Verkkosivu')+'<input autocomplete="off" required id="address" placeholder="example.com" value="'+esc(href)+'"></label><div class="feedback" id="detected"></div><label>'+t('Name','Nimi')+'<input id="name" placeholder=" " maxlength="24" value="'+esc(name)+'"></label>'+
  select('symbol',t('Icon','Kuvake'),Object.keys(generic),icon)+'<div class="row"><button type="button" id="delete">'+(name?t('Delete','Poista'):t('Cancel','Peruuta'))+'</button><button class="gold">'+t('Save','Tallenna')+'</button></div></form>');
  const input=$('#address'),label=$('#name'),symbol=$('#symbol');
+ for(const field of [input,label]){
+  const wrap=document.createElement('span'),clear=document.createElement('button');
+  wrap.className='shortcutField';field.replaceWith(wrap);wrap.append(field,clear);
+  clear.type='button';clear.innerHTML=svg('fa-close',13);
+  clear.setAttribute('aria-label',field===input?t('Clear Website','Tyhjennä osoite'):t('Clear Name','Tyhjennä nimi'));
+  clear.onclick=()=>{field.value='';field.dispatchEvent(new Event('input'));field.focus()};
+ }
  let custom=!!name;
  function check(){
   const raw=input.value.trim(),target=url(raw),detected=autoIcon(target);
@@ -128,6 +135,16 @@ function edit(i){
   if(!target){input.focus();notify(t('Enter a valid website','Anna kelvollinen osoite'),true);return}
   links[i]=[label.value.trim()||new URL(target).hostname,target,symbol.value];finish(t('Shortcut saved','Pikakuvake tallennettu'));
  };
+ if(!name&&links.length){
+  const manage=document.createElement('button');
+  manage.id='manageLinks';manage.innerHTML=svg('sliders',14)+t('Manage Shortcuts','Hallitse pikakuvakkeita');
+  manage.onclick=()=>{
+   panel(t('Manage Shortcuts','Hallitse pikakuvakkeita'),'<div id="manageList" class="collection">'+links.map(([label,href,key])=>
+    '<button class="result">'+svg(key==='auto'?autoIcon(href):key,20)+'<span>'+esc(label)+'<small>'+esc(new URL(href).hostname)+'</small></span>'+svg('pen',14)+'</button>').join('')+'</div>');
+   [...$('#manageList').children].forEach((btn,index)=>btn.onclick=()=>edit(index));
+  };
+  $('#edit').after(manage);
+ }
  check();input.focus();
 }
 const exampleFeed='https://blog.legitti.com/feeds/posts/default?alt=rss';
@@ -188,7 +205,7 @@ function settings(){
  '<details><summary>'+svg('cloud',16)+t('Weather','Sää')+'</summary>'+toggle('weather')+toggle('weatherInfo')+'<button id="city" class="result on">'+svg('location-dot')+esc(prefs.city?.name||t('Choose Location','Valitse sijainti'))+svg('chevron-down',12)+'</button>'+field('unit')+field('source')+'<p>'+t('Open-Meteo supplies solar times and missing forecast data. FMI is regional.','Open-Meteo täydentää puuttuvat tiedot ja auringon ajat. Ilmantieteenlaitoksen tiedot ovat alueellisia.')+'</p><p class="weatherCredit"><a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> · <a href="https://en.ilmatieteenlaitos.fi/open-data" target="_blank" rel="noopener">'+t('FMI','Ilmantieteenlaitos')+'</a> · GeoNames</p></details>'+
  '<details class="transferBox"><summary>'+svg('upload',16)+t('Backup & Restore','Varmuuskopiointi ja palautus')+'</summary><div class="transferActions"><button id="export">'+svg('upload',14)+t('Export','Vie')+'</button><button id="import">'+svg('download',14)+t('Import','Tuo')+'</button></div><input hidden type="file" id="backupFile" accept=".json,application/json"><p id="backupStatus" role="status"></p></details>'+
  '<div id="appInfo"><a href="https://legitti.com/" target="_blank" rel="noopener" class="brand"><img src="icon.png" alt=""><span>New Tab <b>by Legitti</b><small>v'+installedVersion+'</small></span></a>'+
- '<a class="project" target="_blank" rel="noopener noreferrer" href="https://github.com/Legitti/New-Tab-by-Legitti" aria-label="GitHub" title="GitHub">'+svg('github',20)+'</a></div>'+
+ '<a class="project" target="_blank" rel="noopener noreferrer" href="https://github.com/Legitti/New-Tab-by-Legitti" aria-label="GitHub" data-tip="GitHub">'+svg('github',20)+'</a></div>'+
  '<div id="updateRow"><button id="checkRelease">'+svg('rotate-right',15)+t('Check for Updates','Tarkista päivitykset')+'</button><span id="releaseState" role="status"></span></div></div><button class="gold" id="done">'+t('Save','Tallenna')+'</button>');
  $('#checkRelease').onclick=()=>checkRelease(true);releaseStatus();
  engineList($('#engineList'));setupTransfer();
@@ -207,7 +224,7 @@ function localize(){
  document.documentElement.lang=prefs.lang||'en';
  document.title=t('New Tab','Uusi välilehti');
  for(const [id,text] of Object.entries({appearance:t('Appearance','Ulkoasu'),notes:t('Notes','Muistiinpanot'),settings:t('Settings','Asetukset'),close:t('Close','Sulje'),quote:t('Next Quote','Seuraava ajatus'),engine:t('Choose Search Engine','Valitse hakukone'),rss:t('RSS Feeds','RSS-syötteet')})){
-  const el=$('#'+id);el.title=text;el.setAttribute('aria-label',text);
+  const el=$('#'+id);el.dataset.tip=text;el.setAttribute('aria-label',text);
   if(['notes','appearance'].includes(id))el.querySelector('span').textContent=text;
  }
  $('#query').placeholder=t('Search the web or enter a URL','Hae verkosta tai kirjoita osoite');

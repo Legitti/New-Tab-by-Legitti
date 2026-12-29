@@ -59,8 +59,6 @@ h1{font-size:clamp(19px,2.7vh,29px);font-weight:500;margin:0;overflow-wrap:anywh
 .shortcut span{display:grid;place-items:center;border-radius:50%;width:54px;height:54px;border:1px solid #f9b42063;color:var(--a);background:#090909e3;transition:.18s}
 .shortcut label{max-width:100%;text-overflow:ellipsis;overflow:hidden;white-space:nowrap;cursor:inherit}
 .shortcut a:hover span,.shortcut button:hover span{transform:translateY(-3px);background:#201707;border-color:var(--a)}
-.shortcut .edit{position:absolute;top:-7px;right:0;background:#111;border-radius:50%;width:25px;height:25px;justify-content:center;opacity:0}
-.shortcut:is(:hover,:focus-within) .edit{opacity:1}
 #add span{border-style:dashed}
 #weather{border-radius:28px;width:100%;padding:22px 26px;text-align:left;position:relative}
 #forecast{gap:22px;justify-content:space-between}
@@ -155,7 +153,6 @@ dialog{overflow:auto;overscroll-behavior:contain}
 .backupChoice span{min-width:0}
 #links a{touch-action:none}
 #links.sorting .shortcut{transition:transform .15s ease-out}
-#links.sorting .edit,.floating .edit{display:none}
 #links .held{opacity:.26}
 #links .held span{border-style:dashed}
 .shortcut.floating{position:fixed;pointer-events:none;transform-origin:top left;z-index:10}
@@ -429,8 +426,6 @@ body>header{position:fixed;inset:auto max(18px,2vw) max(16px,2vh) auto;width:aut
 header nav{border-radius:24px;padding:5px;gap:4px;box-shadow:0 12px 32px #0009;background:#040405d6}
 header nav button,header nav #settings{position:relative;justify-content:center;min-height:39px;min-width:40px;padding:0 11px;gap:0;transition:background .18s,transform .18s}
 header nav button:hover{transform:translateY(-3px)}
-header nav button span{display:block;max-width:0;opacity:0;overflow:hidden;white-space:nowrap;transition:max-width .28s ease-out,opacity .2s,padding .28s}
-header nav button:is(:hover,:focus-visible) span{opacity:1;max-width:145px;padding-left:9px}
 header nav #settings{background:var(--a);margin-left:2px}
 header nav #settings svg{color:#090909;transition:rotate .35s ease-out}
 header nav #settings:hover svg{rotate:60deg}
@@ -578,3 +573,24 @@ body:has(dialog[open] #looks) #dashboard{width:calc(100% - 445px)}
 #taskCount:empty{display:none}
 @media(max-width:440px){.notesTabs button{font-size:12px;padding:9px 6px;gap:4px}.notesTabs svg{display:none}}
 #modal:has(.notesTabs) #toast{position:static;transform:none;margin:12px auto 0;max-width:100%}
+
+/* Keep the dock and link targets stationary while labels appear. */
+header nav button span{display:none}
+body>#tooltip{zoom:var(--ui);inset:auto;margin:0}
+#tooltip{position:fixed;z-index:100;pointer-events:none;max-width:min(270px,65vw);padding:9px 13px;border-radius:13px;border:1px solid #f9b42099;background:#080808;box-shadow:0 6px 24px #0009;color:white;font-size:12px;line-height:1.45;text-align:center;overflow-wrap:anywhere;user-select:none}
+#tooltip small:not(:empty){display:block;font-size:11px;color:var(--a);margin-top:3px}
+@media(prefers-reduced-motion:no-preference){#tooltip:popover-open{animation:tipIn .14s ease-out}}
+@keyframes tipIn{from{opacity:0}to{opacity:1}}
+#manageLinks{margin:18px auto 0;color:var(--a);gap:8px;font-size:13px;padding:6px}
+#manageList button>span{display:grid;gap:4px;flex:1;min-width:0;overflow-wrap:anywhere}
+#manageList svg{color:var(--a)}
+#manageList button>svg:last-child{color:var(--dim)}
+#summary .conditions{gap:4px}
+#summary .temp{display:inline-flex;align-items:flex-start;font-size:37px;line-height:1;letter-spacing:-.04em;white-space:nowrap;gap:2px}
+#summary .temp sup{font-size:16px;line-height:1.15;letter-spacing:0;font-weight:600}
+#summary .data{margin-left:6px;min-width:0;overflow-wrap:anywhere;line-height:1.3}
+.shortcutField{display:flex;position:relative;align-items:center}
+#edit .shortcutField input{padding-right:40px}
+.shortcutField button{position:absolute;right:4px;padding:10px;color:var(--dim)}
+.shortcutField button:hover{color:var(--a)}
+.shortcutField input:placeholder-shown+button,.shortcutField input:has(+button):not([placeholder]):invalid+button{visibility:hidden}

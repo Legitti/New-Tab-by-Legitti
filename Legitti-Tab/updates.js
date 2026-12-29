@@ -1,6 +1,6 @@
 'use strict';
 // Unpacked extensions must be updated by their owner in Chrome or Brave.
-const installedVersion=globalThis.chrome?.runtime?.getManifest?.().version_name||'1.6.2';
+const installedVersion=globalThis.chrome?.runtime?.getManifest?.().version_name||'1.6.3';
 const releaseRepo='Legitti/New-Tab-by-Legitti';
 let checking=false;
 function newerVersion(version){

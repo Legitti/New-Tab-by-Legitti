@@ -1,7 +1,7 @@
-name: Publish New Tab v1.6.2
+name: Publish New Tab v1.6.3
 on:
   push:
-    branches: [publish-v1.6.2]
+    branches: [publish-v1.6.3]
 permissions:
   contents: write
 jobs:
@@ -12,10 +12,10 @@ jobs:
     steps:
       - name: Verify release package
         run: |
-          curl -fsSL --retry 3 "https://raw.githubusercontent.com/Legitti/New-Tab-by-Legitti/$GITHUB_SHA/New-Tab-by-Legitti-1.6.2.zip" -o New-Tab-by-Legitti-1.6.2.zip
-          echo '383da4baeecfe97a74088bd3c8f901144beb96f2bdd1657503256c5407ffac7d  New-Tab-by-Legitti-1.6.2.zip' | sha256sum --check
+          curl -fsSL --retry 3 "https://raw.githubusercontent.com/Legitti/New-Tab-by-Legitti/$GITHUB_SHA/New-Tab-by-Legitti-1.6.3.zip" -o New-Tab-by-Legitti-1.6.3.zip
+          echo 'f00676883d8dc8f4e8bccdbc3905a250dab22ac82134aeb6f438a6058b391714  New-Tab-by-Legitti-1.6.3.zip' | sha256sum --check
           curl -fsSL --retry 3 https://raw.githubusercontent.com/Legitti/New-Tab-by-Legitti/$GITHUB_SHA/RELEASE.md -o RELEASE.md
       - name: Publish extension ZIP and release notes
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create v1.6.2 New-Tab-by-Legitti-1.6.2.zip --repo Legitti/New-Tab-by-Legitti --target $GITHUB_SHA --title "New Tab by Legitti v1.6.2" --notes-file RELEASE.md --latest
+        run: gh release create v1.6.3 New-Tab-by-Legitti-1.6.3.zip --repo Legitti/New-Tab-by-Legitti --target $GITHUB_SHA --title "New Tab by Legitti v1.6.3" --notes-file RELEASE.md --latest
