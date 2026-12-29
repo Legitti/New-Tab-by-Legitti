@@ -2,9 +2,9 @@
 
 A black and gold new tab for Brave on desktop. Check the next few hours of weather, open your favorite sites, or save a quick note without leaving the page.
 
-**[Download v1.3.0 for Brave](https://github.com/Legitti/New-Tab-by-Legitti/releases/download/v1.3.0/New-Tab-by-Legitti-1.3.0.zip)** · [Release notes and checksum](https://github.com/Legitti/New-Tab-by-Legitti/releases/tag/v1.3.0)
+**[Download v1.5.0 for Brave](https://github.com/Legitti/New-Tab-by-Legitti/releases/download/v1.5.0/New-Tab-by-Legitti-1.5.0.zip)** · [Release notes and checksum](https://github.com/Legitti/New-Tab-by-Legitti/releases/tag/v1.5.0)
 
-![Gold mountain panorama with a clock, shortcuts and a sample hourly forecast](docs/dashboard.png)
+![City skyline with a clock, shortcuts and a sample hourly forecast](docs/dashboard.png)
 
 The preview uses sample weather. A fresh installation starts without a name or location.
 
@@ -12,31 +12,29 @@ The preview uses sample weather. A fresh installation starts without a name or l
 
 1. Download the extension ZIP above and extract it to a permanent folder.
 2. Open `brave://extensions` and disable any other new-tab extension.
-3. Enable **Developer mode**, click **Load unpacked**, and select the **Legitti-Tab** folder containing `manifest.json`.
+3. Enable **Developer mode**, click **Load unpacked**, and select the **New-Tab-by-Legitti** folder containing `manifest.json`.
 4. Open a new tab. If Brave asks, confirm that you want to keep the new page.
 
 To update an existing installation, replace the files in the same folder and click **Reload** in `brave://extensions`. Removing the extension can erase local data.
 
 ## Make it yours
 
-- **Weather** · Select a city for current conditions and the next few hours. Hover over an hour for precipitation probability. Choose metric or imperial readings in Settings.
-- **Appearance** · Choose Gold, Graphite or Black, use a 12- or 24-hour clock, and add an optional greeting name.
-- **Search** · Choose Brave, Google, DuckDuckGo, Bing or YouTube. Press `/` when the page has focus.
-- **Shortcuts** · Drag to rearrange, or focus a link and use Alt + Left or Right. Hover over a shortcut to edit it.
-- **Tasks** · Add, pin, edit and check off items.
-- **Notes** · Paste plain text and press Ctrl + Enter or Command + Enter to save. Copy, edit or delete individual notes.
-- **Quotes** · Click the daily quote to cycle through the bundled collection from [Legitti.com](https://legitti.com/).
-- **Backup & Restore** · Export settings, shortcuts or both as JSON. Review the selected sections before importing.
+- **Weather** · Select an hour to preview the forecast and sky. The next 24 hours show precipitation, wind and temperature. Choose Open-Meteo, ECMWF, DWD, NOAA or regional FMI data.
+- **Appearance** · Pick City, Gold, Graphite or Black. Switch between English and Finnish and show seconds on a 12- or 24-hour clock.
+- **Headlines** · Connect RSS or Atom feeds, rename them and enable rotating headlines. Scroll over a headline to go back or forward.
+- **Pinned notes** · Click the pencil to edit a note directly on the dashboard. Drag to move it, resize from the corner or click its title for the full editor. Notes save as you type. Copy a color from its swatch or a list as plain text.
+- **Organization** · Drag shortcuts, search engines, tasks and notes into order. Hide search engines in Settings. Press `/` when the page has focus to search.
+- **Updates** · New Tab checks GitHub daily while in use. You can also select **Check for updates** in Settings. A notice links to the latest stable release. Install updates manually using the instructions above.
 
-![The separate Notes panel with sample text](docs/notes.png)
+![Notes with a sample list](docs/notes.png)
 
-## Privacy
+## Privacy and backups
 
-Your settings, shortcuts, tasks, notes and cached forecast stay in this browser profile. No sign-in or analytics. Notes are stored as plain text. The extension only reads clipboard text when you click **Paste**. Keyboard paste also works.
+Settings, shortcuts, tasks, notes and cached data stay in this browser profile. No sign-in or analytics. Clipboard access happens when you click Paste or Copy.
 
-The extension requests access to two Open-Meteo hosts. City searches send the text you submit to the geocoding service. Forecast requests send the coordinates of the city you choose. The extension does not request GPS access. Search queries go to your selected search engine.
+City searches and forecast coordinates go to Open-Meteo. The regional FMI option requests forecasts from the Finnish Meteorological Institute. RSS and Atom requests go to sites you approve. Update checks use the public GitHub releases API. Searches go to your selected engine.
 
-Backups exclude tasks, notes and forecast data. A settings export can contain your name and selected location. Keep backup files private.
+In **Settings → Backup & Restore**, choose which sections to export or replace. A backup can contain your name, location, notes, tasks and private feed URLs. The JSON file is unencrypted. Keep it private.
 
 ## Source and credits
 

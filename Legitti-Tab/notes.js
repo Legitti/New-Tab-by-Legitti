@@ -14,94 +14,292 @@ function migrateNotes(){
   tasks=cleaned;
  }catch{
   // Keep the original tasks available if the profile has run out of space.
-  $('#notes').title='Storage full. Free space and reload to move task notes.';
+  $('#notes').title=t('Storage full. Free space and reload to move task notes.','Tallennustila täynnä. Vapauta tilaa ja lataa sivu uudelleen.');
  }
 }
 migrateNotes();
 
+function reorder(items,a,b){
+ const start=items.findIndex(n=>n.id===a),end=items.findIndex(n=>n.id===b);
+ if(start<0||end<0)return;
+ items.splice(end,0,items.splice(start,1)[0]);
+}
 function openNotes(){
- panel('Notes','<form id="noteForm"><textarea id="noteText" rows="4" placeholder="Type or paste text here…" aria-label="Note text" required></textarea>'+
-  '<div class="row"><button id="pasteNote" type="button">'+svg('paste',15)+'Paste</button><button type="button" id="cancelNote" hidden>Cancel</button><button class="gold" title="Ctrl or Command + Enter">'+svg('plus',14)+'Save Note</button></div></form>'+
-  '<div id="noteStatus" role="status"></div><div id="savedNotes"></div>');
- const input=$('#noteText'),form=$('#noteForm'),status=$('#noteStatus'),list=$('#savedNotes');
- let editing=null;
- const message=text=>status.textContent=text;
- function reset(){
-  editing=null;input.value='';$('#cancelNote').hidden=true;
-  form.querySelector('.gold').innerHTML=svg('plus',14)+'Save Note';
-  input.focus();
- }
- function storeNotes(items){
-  try{save('notes',items)}catch{message('Storage full. Free up space before saving.');return false}
-  refresh();return true;
- }
+ panel(t('Notes','Muistiinpanot'),'<div class="noteTools"><button id="quickPaste">'+svg('paste',16)+t('Paste','Liitä')+'</button><button class="gold" id="compose">'+svg('plus',14)+t('New Note','Uusi muistiinpano')+'</button></div><div class="collection" id="savedNotes"></div>');
+ const list=$('#savedNotes');
+ $('#compose').onclick=()=>compose();
+ $('#quickPaste').onclick=()=>compose(null,true);
  function refresh(){
-  const notes=read('notes',[]);
+  drawPins();const notes=read('notes',[]);
   list.replaceChildren();
-  if(!notes.length)list.innerHTML='<p>Saved notes stay in this browser profile.</p>';
+  if(!notes.length)list.innerHTML='<p>'+t('Save a link, color or snippet here. Your notes stay on this device.','Tallenna linkki, väri tai teksti. Muistiinpanot säilyvät tällä laitteella.')+'</p>';
   for(const item of notes){
-   const card=document.createElement('article');
-   card.className='noteCard';
-   card.innerHTML='<div class="noteActions"><b></b><button aria-label="Copy note" title="Copy">'+svg('copy',15)+'</button><button aria-label="Edit note" title="Edit">'+svg('pen',14)+'</button><button aria-label="Delete note" title="Delete">'+svg('trash',14)+'</button></div><div class="noteBody"></div>';
-   card.querySelector('b').textContent=item.title||'';
-   card.querySelector('.noteBody').textContent=item.text;
-   const [copy,edit,remove]=card.querySelectorAll('button');
-   copy.onclick=async()=>{
-    try{await navigator.clipboard.writeText(item.text);message('Copied to clipboard.')}
-    catch{
-     const range=document.createRange();range.selectNodeContents(card.querySelector('.noteBody'));
-     const selection=getSelection();selection.removeAllRanges();selection.addRange(range);
-     message('Press Ctrl+C or Command+C to copy.');
-    }
-   };
-   edit.onclick=()=>{
-    if(input.value.trim()&&(!editing||editing.text!==input.value)){message('Save your current note first.');return}
-    editing=item;input.value=item.text;
-    $('#cancelNote').hidden=false;form.querySelector('.gold').innerHTML=svg('check',14)+'Update';
-    message('');input.focus();$('#modal').scrollTop=0;
-   };
+   const card=document.createElement('article');card.className='noteCard';card.dataset.key=item.id;
+   card.innerHTML='<div class="noteActions">'+grab()+'<b>'+linked(item.title||'')+'</b>'+rowButton('thumbtack',item.pin?t('Unpin','Irrota'):t('Pin to dashboard','Kiinnitä etusivulle'))+rowButton('copy',t('Copy','Kopioi'))+rowButton('pen',t('Edit','Muokkaa'))+rowButton('trash',t('Delete','Poista'))+'</div><div class="noteBody">'+noteMarkup(item.text)+'</div><div class="chips"></div>';
+   const [,pin,copy,edit,remove]=card.querySelectorAll('button');
+   pin.classList.toggle('on',!!item.pin);pin.onclick=()=>{togglePin(item.id);refresh()};
+   copy.onclick=()=>copyText(noteClipboard(item.text));edit.onclick=()=>compose(item);
+   swatches(card.querySelector('.chips'),item.text);
    remove.onclick=()=>{
-    const notes=read('notes',[]),i=notes.findIndex(n=>n.id===item.id);
-    if(i<0||!storeNotes(notes.filter(n=>n.id!==item.id)))return;
-    if(editing?.id===item.id)reset();
-    message('Note deleted. ');
-    const undo=document.createElement('button');undo.textContent='Undo';
-    undo.onclick=()=>{
-     const now=read('notes',[]);
-     if(!now.some(n=>n.id===item.id))now.splice(i,0,notes[i]);
-     if(storeNotes(now))message('Note restored.');
-    };
-    status.append(undo);
+    const now=read('notes',[]),i=now.findIndex(n=>n.id===item.id);
+    if(i<0)return;
+    const deleted=now.splice(i,1)[0];save('notes',now);refresh();
+    notify(t('Note deleted','Muistiinpano poistettu'),false,()=>{
+     const updated=read('notes',[]);updated.splice(i,0,deleted);save('notes',updated);refresh();
+    });
    };
    list.append(card);
   }
  }
- $('#cancelNote').onclick=()=>{reset();message('')};
+ sortable(list,(a,b)=>{
+  const items=read('notes',[]);reorder(items,a,b);save('notes',items);refresh();
+  notify(t('Note order saved','Järjestys tallennettu'));
+ });
+ list.onrefresh=refresh;refresh();
+}
+function noteBullets(text){
+ return text.replace(/^([ \t]*)[-*•][ \t]+/gm,'$1• ');
+}
+function noteClipboard(text){
+ return noteBullets(text).replace(/^([ \t]*)•[ \t]*/gm,'$1-');
+}
+function noteMarkup(text){
+ return linked(noteBullets(text)).replace(/^([ \t]*)• /gm,'$1<span class="noteBullet" aria-hidden="true"></span>');
+}
+function compose(item=null,paste=false){
+ panel(item?t('Edit Note','Muokkaa muistiinpanoa'):t('New Note','Uusi muistiinpano'),
+ '<form id="noteForm"><div class="noteHeading"><input id="noteTitle"  maxlength="160" placeholder="'+t('Title (optional)','Otsikko (valinnainen)')+'"><button type="button" id="listMode" aria-pressed="false">'+svg('list-check',15)+t('List','Lista')+'</button></div><textarea id="noteText"  spellcheck="false" rows="7" placeholder="'+t('Type or paste text here…','Kirjoita tai liitä tekstiä…')+'" required></textarea><div class="chips"></div><small id="saveState" role="status"></small><div class="row"><button id="pasteNote" type="button">'+svg('paste',15)+t('Paste','Liitä')+'</button><button type="button" id="cancelNote">'+t('Back','Takaisin')+'</button><button class="gold">'+svg('check',14)+t('Save','Tallenna')+'</button></div></form>');
+ const input=$('#noteText'),title=$('#noteTitle'),form=$('#noteForm');
+ title.value=item?.title||'';input.value=noteBullets(item?.text||'');
+ const resize=()=>{
+  const top=input.scrollTop;
+  input.style.height='0px';
+  input.style.height=Math.max(175,input.scrollHeight+2)+'px';
+  input.scrollTop=top;
+ };
+ input.oninput=()=>{swatches(form.querySelector('.chips'),input.value);resize()};input.oninput();
+ let width=input.clientWidth;
+ const observer=new ResizeObserver(()=>{if(!input.isConnected)return observer.disconnect();if(width!==input.clientWidth){width=input.clientWidth;resize()}});
+ observer.observe(input);
+ $('#cancelNote').onclick=()=>{if(!input.value.trim()||saveEdit())openNotes()};
  $('#pasteNote').onclick=async()=>{
   input.focus();
   try{
    const text=await navigator.clipboard.readText();
    if(!input.isConnected||!$('#modal').open)return;
-   if(!text)return message('No text on the clipboard.');
-   input.setRangeText(text,input.selectionStart,input.selectionEnd,'end');
-   message('');
-  }catch{message('Press Ctrl+V or Command+V to paste.')}
+   if(!text)return notify(t('Clipboard is empty','Leikepöytä on tyhjä'),true);
+   input.setRangeText(text,input.selectionStart,input.selectionEnd,'end');input.oninput();saveEdit();
+  }catch{notify(t('Paste with Ctrl+V or Command+V','Liitä painamalla Ctrl+V tai Command+V'),true)}
+ };
+ const listButton=$('#listMode');
+ function line(){
+  const start=input.value.slice(0,input.selectionStart).lastIndexOf('\n')+1;
+  const end=input.value.indexOf('\n',input.selectionEnd);
+  const text=input.value.slice(start,end<0?undefined:end);
+  const prefix=text.match(/^[ \t]*[-•*] /)?.[0];
+  return {start,text,prefix};
+ }
+ const sync=()=>listButton.setAttribute('aria-pressed',String(!!line().prefix));
+ input.addEventListener('selectionchange',sync);
+ input.addEventListener('input',sync);
+ function insert(value,start,end){
+  input.focus();input.setSelectionRange(start,end);
+  if(!document.execCommand('insertText',false,value))input.setRangeText(value,start,end,'end');
+  input.oninput();sync();saveEdit();
+ }
+ listButton.onclick=()=>{
+  const {start,prefix}=line(),from=input.selectionStart,to=input.selectionEnd;
+  const lines=input.value.slice(start,to).split('\n');
+  const changed=lines.map(str=>prefix?str.replace(/^([ \t]*)[-•*] /,'$1'):str.replace(/^(?![ \t]*[-•*] )/,'• ')).join('\n');
+  if(from===to){
+   insert(prefix?'':'• ',start,start+(prefix?.length||0));
+   const caret=Math.max(start,from+(prefix?-prefix.length:2));
+   input.setSelectionRange(caret,caret);
+  }else insert(changed,start,to);
+  sync();
  };
  input.onkeydown=e=>{
-  if((e.ctrlKey||e.metaKey)&&e.key==='Enter'){e.preventDefault();form.requestSubmit()}
- };
- form.onsubmit=e=>{
+  if(e.key!=='Enter'||e.isComposing)return;
+  if(e.ctrlKey||e.metaKey){e.preventDefault();form.requestSubmit();return}
+  const {start,prefix,text}=line();
+  if(!prefix||e.shiftKey||input.selectionStart<start+prefix.length)return;
   e.preventDefault();
-  const text=input.value;if(!text.trim())return message('Enter some text first.');
-  const notes=read('notes',[]);
-  const i=editing?notes.findIndex(n=>n.id===editing.id):-1;
-  if(i>=0&&notes[i].text===editing.text)notes.splice(i,1);
-  else editing=null;
-  notes.unshift({...editing,id:editing?.id||crypto.randomUUID(),text});
-  if(storeNotes(notes)){message(editing?'Note updated.':'Note saved.');reset()}
+  if(text.trim()===prefix.trim())insert('',start,start+text.length);
+  else insert('\n'+prefix.replace(/[-*]/,'•'),input.selectionStart,input.selectionEnd);
  };
- list.onrefresh=refresh;
- refresh();input.focus();
+ const status=$('#saveState');
+ let lastText=input.value,lastTitle=title.value;
+ function saveEdit(){
+  if(!input.value.trim()){
+   status.textContent=t('Enter text to save','Kirjoita tekstiä tallentaaksesi');
+   return false;
+  }
+  if(item&&input.value===lastText&&title.value===lastTitle)return true;
+  const items=read('notes',[]),i=items.findIndex(n=>n.id===item?.id);
+  const same=i>=0&&items[i].text===item.text&&items[i].title===item.title;
+  const next={...(same?items[i]:{id:crypto.randomUUID(),pin:false}),text:input.value,title:title.value.trim()};
+  if(same)items[i]=next;else items.unshift(next);
+  try{save('notes',items)}catch{
+   status.textContent=t('Storage full · Not saved','Tallennustila täynnä · Ei tallennettu');return false;
+  }
+  item=next;lastText=input.value;lastTitle=title.value;
+  status.textContent=t('Saved','Tallennettu');
+  if(next.pin)drawPins();
+  return true;
+ }
+ input.addEventListener('input',saveEdit);
+ title.addEventListener('input',saveEdit);
+ form.onsubmit=e=>{
+  e.preventDefault();if(!saveEdit())return;
+  openNotes();notify(t('Note saved','Muistiinpano tallennettu'));
+ };
+ input.focus();input.setSelectionRange(input.value.length,input.value.length);input.scrollTop=input.scrollHeight;sync();if(paste)$('#pasteNote').click();
+}
+function todo(index=-1){
+ if(tasks.some(x=>!x.id)){tasks.forEach(x=>x.id??=crypto.randomUUID());save('tasks',tasks)}
+ panel(t('Tasks','Tehtävät'),'<form id="newTask"><div class="taskEntry"><input id="taskText" required maxlength="500" placeholder="'+t('Add a task…','Lisää tehtävä…')+'" autocomplete="off"><button class="gold" aria-label="'+t('Save','Tallenna')+'">'+svg(index<0?'plus':'check')+'</button></div></form><div class="collection" id="list"></div>');
+ const input=$('#taskText'),list=$('#list'),editing=tasks[index];
+ function update(){save('tasks',tasks);count();todo()}
+ if(editing)input.value=editing.text;
+ $('#newTask').onsubmit=e=>{
+  e.preventDefault();const text=input.value.trim();if(!text)return;
+  const entry=tasks.find(x=>x.id===editing?.id);
+  if(entry)entry.text=text;else tasks.push({text,id:crypto.randomUUID()});
+  update();notify(t('Task saved','Tehtävä tallennettu'));
+ };
+ if(!tasks.length)list.innerHTML='<p>'+t('Your tasks stay on this device.','Tehtävät säilyvät tällä laitteella.')+'</p>';
+ tasks.forEach(({text,id,done,pin},i)=>{
+  const row=document.createElement('div');row.dataset.key=id;row.className='row task'+(done?' done':'');
+  row.innerHTML=grab()+'<input aria-label="'+t('Complete task','Merkitse tehdyksi')+'" type="checkbox" '+(done?'checked':'')+'><div class="taskCopy"><span>'+linked(text)+'</span></div>'+rowButton('pen',t('Edit','Muokkaa'))+rowButton('thumbtack',pin?t('Unpin','Irrota'):t('Pin','Kiinnitä'))+rowButton('trash',t('Delete','Poista'));
+  const [,edit,pinner,remove]=row.querySelectorAll('button');
+  row.querySelector('input').onchange=()=>{tasks[i].done=!done;update()};
+  edit.onclick=()=>todo(i);pinner.classList.toggle('on',!!pin);
+  pinner.onclick=()=>{const task=tasks.splice(i,1)[0];task.pin=!pin;tasks.splice(pin?tasks.length:0,0,task);update()};
+  remove.onclick=()=>{const removed=tasks.splice(i,1)[0];update();notify(t('Task deleted','Tehtävä poistettu'),false,()=>{tasks.splice(i,0,removed);update()})};
+  list.append(row);
+ });
+ sortable(list,(a,b)=>{reorder(tasks,a,b);update();notify(t('Task order saved','Järjestys tallennettu'))});
+ input.focus();
 }
 $('#notes').onclick=openNotes;
-window.addEventListener('storage',e=>{if(e.key==='notes'&&$('#modal').open)$('#savedNotes')?.onrefresh()});
+$('#tasks').onclick=()=>todo();
+window.addEventListener('storage',e=>{if(e.key==='notes')drawPins();if(e.key==='notes'&&$('#modal').open)$('#savedNotes')?.onrefresh()});
+function togglePin(id){
+ const list=read('notes',[]),item=list.find(n=>n.id===id);
+ if(!item)return;
+ item.pin=!item.pin;if(!item.pin)delete item.position;save('notes',list);drawPins();
+ notify(item.pin?t('Pinned to dashboard','Kiinnitetty etusivulle'):t('Unpinned','Kiinnitys poistettu'));
+}
+function drawPins(){
+ const area=$('#stickies'),pins=read('notes',[]).filter(n=>n.pin);
+ const floating=$('#placedPins');
+ area.hidden=!pins.some(n=>!n.position);area.replaceChildren();floating.replaceChildren();
+ for(const n of pins){
+  const card=document.createElement('article');
+  card.innerHTML='<div>'+rowButton('thumbtack',t('Unpin','Irrota'))+'<button class="pinTitle">'+esc(n.title||t('Note','Muistiinpano'))+'</button>'+rowButton('pen',t('Edit here','Muokkaa tässä'))+rowButton('copy',t('Copy','Kopioi'))+'</div><p>'+noteMarkup(n.text)+'</p>';
+  const [unpin,edit,inline,copy]=card.querySelectorAll('button');
+  unpin.onclick=()=>togglePin(n.id);edit.onclick=()=>compose(n);inline.onclick=()=>editPin(card,n);copy.onclick=()=>copyText(noteClipboard(n.text));
+  const corner=document.createElement('span');
+  corner.className='pinResize';corner.title=t('Drag to resize','Muuta kokoa vetämällä');
+  card.append(corner);card.tabIndex=0;
+  card.setAttribute('aria-label',t('Pinned note','Kiinnitetty muistiinpano')+' · '+(n.title||n.text.slice(0,40)));
+  (n.position?floating:area).append(card);
+  movePin(card,n);
+ }
+}
+function editPin(card,note){
+ card.onpointerdown=card.ondblclick=card.onkeydown=null;
+ card.classList.add('editingPin');
+ card.innerHTML='<div><input maxlength="160" class="inlineTitle" aria-label="'+t('Title','Otsikko')+'" placeholder="'+t('Title','Otsikko')+'">'+rowButton('check',t('Done','Valmis'))+'</div><textarea aria-label="'+t('Note','Muistiinpano')+'"></textarea>';
+ const title=card.querySelector('input'),body=card.querySelector('textarea');
+ title.value=note.title||'';body.value=noteBullets(note.text);
+ let previous=note;
+ function persist(){
+  if(!body.value.trim()){body.setCustomValidity(t('Enter some text','Kirjoita tekstiä'));return false}
+  body.setCustomValidity('');
+  const items=read('notes',[]),i=items.findIndex(n=>n.id===previous.id);
+  const same=i>=0&&items[i].text===previous.text&&items[i].title===previous.title;
+  const next={...(same?items[i]:{id:crypto.randomUUID(),pin:true}),title:title.value.trim(),text:body.value};
+  if(same)items[i]=next;else items.unshift(next);
+  try{save('notes',items);previous=next;return true}
+  catch{notify(t('Storage full · Not saved','Tallennustila täynnä · Ei tallennettu'),true);return false}
+ }
+ function done(){
+  if(!body.value.trim()){body.reportValidity();return}
+  drawPins();
+ }
+ title.oninput=body.oninput=persist;
+ card.querySelector('button').onclick=done;
+ card.onkeydown=e=>{
+  if(e.key==='Escape'||(e.key==='Enter'&&(e.ctrlKey||e.metaKey||e.target===title))){
+   e.preventDefault();done();return;
+  }
+  if(e.target!==body||e.key!=='Enter'||e.shiftKey||e.isComposing)return;
+  const start=body.value.slice(0,body.selectionStart).lastIndexOf('\n')+1;
+  const line=body.value.slice(start,body.selectionStart);
+  if(!/^[-•*] /.test(line))return;
+  e.preventDefault();
+  const empty=!line.slice(2).trim()&&!body.value.slice(body.selectionEnd).split('\n')[0];
+  body.setRangeText(empty?'':'\n• ',empty?start:body.selectionStart,body.selectionEnd,'end');persist();
+ };
+ body.focus();body.setSelectionRange(body.value.length,body.value.length);
+}
+function movePin(card,note){
+ const floating=$('#placedPins');
+ function saveAt(position){
+  const items=read('notes',[]),item=items.find(n=>n.id===note.id);
+  if(!item)return;
+  if(position)item.position=position;else delete item.position;
+  save('notes',items);drawPins();
+ }
+ function place({x,y,width,height}){
+  if(width){card.style.width=width+'px';card.style.height=height+'px'}
+  card.style.left=(x*100)+'%';card.style.top=(y*100)+'%';
+  card.style.transform='translate('+(-100*x)+'%,'+(-100*y)+'%)';
+ }
+ if(note.position)place(note.position);
+ function update(box,dx,dy,resizing){
+  const width=Math.min(Math.max(200,box.width+(resizing?dx:0)),innerWidth-(resizing?box.left:0));
+  const height=Math.min(Math.max(96,box.height+(resizing?dy:0)),innerHeight-(resizing?box.top:0));
+  const x=clamp((box.left+(resizing?0:dx))/Math.max(1,innerWidth-width));
+  const y=clamp((box.top+(resizing?0:dy))/Math.max(1,innerHeight-height));
+  const position={x,y,width:Math.round(width),height:Math.round(height)};
+  place(position);return position;
+ }
+ card.onpointerdown=e=>{
+  if(e.button!==0||!e.isPrimary)return;
+  const box=card.getBoundingClientRect(),resizing=!!e.target.closest('.pinResize');
+  let next;
+  const listen=new AbortController(),opts={signal:listen.signal};
+  function move(ev){
+   if(ev.pointerId!==e.pointerId)return;
+   const dx=ev.clientX-e.clientX,dy=ev.clientY-e.clientY;
+   if(!next){
+    if(Math.hypot(dx,dy)<4)return;
+    floating.append(card);card.classList.add('pinMoving');
+    card.setPointerCapture(e.pointerId);
+   }
+   next=update(box,dx,dy,resizing);
+  }
+  function finish(ev){
+   if(ev.pointerId!=null&&ev.pointerId!==e.pointerId)return;
+   listen.abort();
+   if(next){if(ev.type==='pointerup')saveAt(next);else drawPins()}
+  }
+  window.addEventListener('pointermove',move,opts);
+  for(const name of ['pointerup','pointercancel','blur'])window.addEventListener(name,finish,opts);
+ };
+ card.ondblclick=e=>{if(!e.target.closest('button,a'))saveAt(null)};
+ card.onkeydown=e=>{
+  if(e.target!==card)return;
+  if(e.key==='Home'){e.preventDefault();saveAt(null);return}
+  const delta={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];
+  if(!delta)return;
+  e.preventDefault();
+  saveAt(update(card.getBoundingClientRect(),delta[0]*20,delta[1]*20,e.shiftKey));
+  const index=read('notes',[]).filter(n=>n.pin&&n.position).findIndex(n=>n.id===note.id);
+  floating.children[index]?.focus({preventScroll:true});
+ };
+}
+render();
+checkRelease();

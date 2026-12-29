@@ -12,47 +12,97 @@ function sky([label,k,intensity=2,marks=intensity],n=36){
    shapes+=`<use href="#${flake?'fa-snow':'cloud-drop'}" x="${x}" y="68" width="${size}" height="${size}" fill="${intensity===3?'#F9B420':'url(#silver)'}"/>`;
   }
  }
- return `<svg role="img" aria-label="${label}" width="${n}" height="${n}" viewBox="0 0 100 100" fill="${fill}"><g transform="translate(11 11) scale(.78)">${shapes}</g></svg>`;
+ return `<svg role="img" aria-label="${labelWeather(label)}" width="${n}" height="${n}" viewBox="0 0 100 100" fill="${fill}"><g transform="translate(11 11) scale(.78)">${shapes}</g></svg>`;
 }
 const $=s=>document.querySelector(s);
 const svg=(name,n=18)=>'<svg aria-hidden="true" width="'+n+'" height="'+n+'"><use href="#'+(name.startsWith('fa-')?'':'i-')+name+'"/></svg>';
 document.querySelectorAll('i[data-i]').forEach(i=>i.replaceWith(document.createRange().createContextualFragment(svg(i.dataset.i))));
 const read=(key,fallback)=>JSON.parse(localStorage.getItem(key)??'null')??fallback;
 function save(key,data){localStorage.setItem(key,JSON.stringify(data))}
-const defaults={name:'',engine:'Brave',theme:'Gold',clock:'24 h',unit:'°C',weather:true,quote:true,shortcuts:true,city:null};
+const defaults={lang:'en',source:'auto',seconds:false,name:'',engine:'Brave',theme:'Gold',clock:'24 h',unit:'°C',weather:true,quote:true,shortcuts:true,city:null};
 let prefs=read('prefs',defaults),tasks=read('tasks',[]),links=read('links',[
  ['YouTube','https://youtube.com','youtube'],['Gmail','https://mail.google.com','envelope'],['GitHub','https://github.com','github'],['Reddit','https://reddit.com','reddit'],['Spotify','https://open.spotify.com','spotify'],['Discord','https://discord.com/app','discord']
 ]);
-const engines={Brave:['brave','https://search.brave.com/search?q='],Google:['google','https://www.google.com/search?q='],DuckDuckGo:['magnifying-glass','https://duckduckgo.com/?q='],Bing:['microsoft','https://www.bing.com/search?q='],YouTube:['youtube','https://www.youtube.com/results?search_query=']};
+const engines={'The Pirate Bay':['skull-crossbones','https://thepiratebay.org/search.php?q='],Brave:['brave','https://search.brave.com/search?q='],Google:['google','https://www.google.com/search?q='],DuckDuckGo:['magnifying-glass','https://duckduckgo.com/?q='],Bing:['microsoft','https://www.bing.com/search?q='],YouTube:['youtube','https://www.youtube.com/results?search_query=']};
 function esc(x){return String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')}
 function url(s){
  if(!s||/\s/.test(s)||(!/^https?:\/\//i.test(s)&&!/^([\w-]+\.)+[\w-]+(:\d+)?([/?#]|$)|^localhost(:\d+)?([/?#]|$)/i.test(s)))return;
  try{const u=new URL(/^https?:\/\//i.test(s)?s:'https://'+s);if(!u.username&&!u.password)return u.href}catch{}
 }
 function choose(key,value){prefs[key]=value;save('prefs',prefs);render()}
+function orderedEngines(order=prefs.engineOrder){
+ const names=Object.keys(engines);
+ return [...new Set([...(Array.isArray(order)?order.filter(k=>names.includes(k)):[]),...names])];
+}
+function engineList(list){
+ const settings=list.id==='engineList',hidden=new Set(prefs.hiddenEngines||[]);
+ const current=orderedEngines().filter(k=>settings||!hidden.has(k));
+ list.innerHTML=current.map(k=>{
+  const visible=!hidden.has(k);
+  const control=settings?'<input type="checkbox" aria-label="'+esc(t('Show ','Näytä ')+k)+'" '+(visible?'checked':'')+(visible&&current.length-hidden.size===1?' disabled':'')+'>':'';
+  return '<div class="engineRow" data-key="'+esc(k)+'">'+
+   '<button class="engineOption" aria-pressed="'+(k===prefs.engine)+'" '+(visible?'':'disabled')+'>'+svg(engines[k][0])+
+   esc(k)+(k===prefs.engine?svg('check',13):'')+'</button>'+control+'</div>';
+ }).join('');
+ for(const button of list.querySelectorAll('.engineOption'))button.onclick=()=>{
+  choose('engine',button.parentElement.dataset.key);
+  if(!settings){menu(false);$('#query').focus()}
+  else engineList(list);
+ };
+ if(settings)$('#activeEngine').textContent=prefs.engine;
+ for(const toggle of list.querySelectorAll('input'))toggle.onchange=()=>{
+  const key=toggle.parentElement.dataset.key;
+  if(toggle.checked)hidden.delete(key);else hidden.add(key);
+  const first=current.find(k=>!hidden.has(k));
+  if(!first){toggle.checked=true;return}
+  if(hidden.has(prefs.engine))prefs.engine=first;
+  choose('hiddenEngines',[...hidden]);engineList(list);
+  list.querySelectorAll('input')[current.indexOf(key)].focus({preventScroll:true});
+ };
+ sortable(list,(a,b)=>{
+  const order=orderedEngines(),to=order.indexOf(b);
+  order.splice(order.indexOf(a),1);order.splice(to,0,a);
+  prefs.engineOrder=order;save('prefs',prefs);
+  engineList(list);notify(t('Search order saved','Hakukoneiden järjestys tallennettu'));
+ },'.engineOption');
+}
 function menu(open){
  $('#engines').hidden=!open;$('#engine').setAttribute('aria-expanded',open);
- if(!open)return;
- $('#engines').innerHTML=Object.entries(engines).map(([k,[icon]])=>'<button class="'+(k===prefs.engine?'picked':'')+'">'+svg(icon)+' '+k+'</button>').join('');
- $('#engines').querySelectorAll('button').forEach(b=>b.onclick=()=>{choose('engine',b.textContent.trim());menu(false);$('#query').focus()});
+ if(open)engineList($('#engines'));
 }
+$('#rss').onclick=()=>feeds();
 $('#engine').onclick=()=>menu($('#engines').hidden);
 document.addEventListener('click',e=>{if(!e.target.closest('#engine,#engines'))menu(false)});
 document.addEventListener('keydown',e=>{
  if(e.key==='Escape')menu(false);
- if(e.key==='/'&&!$('#modal').open&&document.activeElement!==$('#query')){e.preventDefault();$('#query').focus()}
+ if(e.key==='/'&&!$('#modal').open&&!e.target.closest('input,textarea')){e.preventDefault();$('#query').focus()}
 });
 $('#search').onsubmit=e=>{
  e.preventDefault();const q=$('#query').value.trim();
  if(q)location.assign(url(q)||engines[prefs.engine][1]+encodeURIComponent(q));
 };
 document.addEventListener('contextmenu',e=>e.preventDefault(),true);
-let quoteDay=-1,quoteIndex=0;
+setInterval(()=>{if(!document.hidden&&(prefs.seconds||Number($('#minutes').textContent)!==new Date().getMinutes()))tick()},1000);
+let quoteDay=-1,quoteIndex=-1;
+function randomQuote(){
+ const last=read('lastQuote',-1);
+ let deck=read('quoteDeck',[]);
+ if(!Array.isArray(deck)||!deck.length||deck.some(i=>!Number.isInteger(i)||i<0||i>=quotes.length)){
+  deck=quotes.map((_,i)=>i);
+  for(let i=deck.length-1;i>0;i--){
+   const j=Math.floor(Math.random()*(i+1));
+   [deck[i],deck[j]]=[deck[j],deck[i]];
+  }
+  if(deck.at(-1)===last)deck.push(deck.shift());
+ }
+ quoteIndex=deck.pop();
+ try{save('lastQuote',quoteIndex);save('quoteDeck',deck)}catch{}
+}
 function displayQuote(){
  $('#quote span').textContent='“'+quotes[quoteIndex]+'”';
 }
 $('#quote').onclick=()=>{
- quoteIndex=(quoteIndex+1)%quotes.length;
+ randomQuote();
  displayQuote();
  if(!matchMedia('(prefers-reduced-motion: reduce)').matches)
   $('#quote span').animate([{opacity:0,transform:'translateY(3px)'},{opacity:1,transform:'none'}],190);
@@ -62,37 +112,38 @@ function tick(){
  const now=new Date(),h=now.getHours(),ampm=prefs.clock==='12 h';
  $('#hours').textContent=pad(ampm?h%12||12:h);
  $('#minutes').textContent=pad(now.getMinutes());
+ $('#seconds').hidden=$('#sep').hidden=!prefs.seconds;
+ $('#seconds').textContent=pad(now.getSeconds());
+ $('#clock').classList.toggle('detailed',!!prefs.seconds);
  $('#period').textContent=ampm?h>=12?'PM':'AM':'';
- $('#date').textContent=now.toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'});
- $('#greet').textContent='Good '+(h<12?'morning':h<18?'afternoon':'evening')+(prefs.name?', ':'');
- $('#who').textContent=prefs.name;
+ $('#date').textContent=now.toLocaleDateString(t('en-US','fi-FI'),{weekday:'long',month:'long',day:'numeric'}).replace(/^./u,c=>c.toLocaleUpperCase('fi-FI'));
+ $('#greet').textContent=(h<12?t('Good morning','Hyvää huomenta'):h<18?t('Good afternoon','Hyvää iltapäivää'):t('Good evening','Hyvää iltaa'))+(prefs.name?', ':'');
+ $('#who').textContent=prefs.name;$('#bang').textContent=prefs.name?'!':'';
  const day=Math.floor(Date.UTC(now.getFullYear(),now.getMonth(),now.getDate())/86400000);
- if(day!==quoteDay){quoteDay=day;quoteIndex=day%quotes.length;displayQuote()}
+ if(day!==quoteDay){quoteDay=day;randomQuote();displayQuote()}
 
 }
 function panel(title,html){
  $('#modal h2').textContent=title;$('#content').innerHTML=html;
  if(!$('#modal').open)$('#modal').showModal();
  $('#modal').scrollTop=0;
+ if(!reduced.matches)$('#content').animate([{opacity:0,translate:'0 6px'},{opacity:1,translate:'0 0'}],160);
 }
 const closePanel=()=>$('#modal').close();
+$('#modal').addEventListener('close',()=>document.body.append($('#toast')));
 $('#close').onclick=closePanel;
-$('#modal').onclick=e=>{if(e.target===$('#modal')){
+$('#modal').onclick=e=>{if(e.target===$('#modal')&&!$('#noteForm')){
  const r=e.target.getBoundingClientRect();
  if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)closePanel();
 }};
-const shortcutIcons=['link','house','star','github','youtube','envelope','reddit','spotify','discord','google-drive','google','brave','instagram','facebook','x-twitter','linkedin','twitch','whatsapp','microsoft'];
-const iconNames={github:'GitHub',youtube:'YouTube','google-drive':'Google Drive','x-twitter':'X (Twitter)',linkedin:'LinkedIn',whatsapp:'WhatsApp'};
-function select(id,label,opts,value){
- return '<label class="row">'+label+'<select id="'+id+'">'+opts.map(o=>'<option value="'+esc(o)+'" '+(o===value?'selected':'')+'>'+esc(id==='symbol'?(iconNames[o]||o[0].toUpperCase()+o.slice(1)):o)+'</option>').join('')+'</select></label>';
-}
+const iconNames={threads:'Threads',steam:'Steam','skull-crossbones':'The Pirate Bay',envelope:'Gmail',tiktok:'TikTok',soundcloud:'SoundCloud',paypal:'PayPal',github:'GitHub',youtube:'YouTube','google-drive':'Google Drive','x-twitter':'X (Twitter)',linkedin:'LinkedIn',whatsapp:'WhatsApp'};
 // Keep the original hit areas stable while the tiles slide into their preview slots.
 const strip=$('#links');
 let drag=null,suppressClick=false;
 function moveShortcut(from,to){
  const order=links.slice();
  order.splice(to,0,order.splice(from,1)[0]);
- save('links',order);links=order;shortcuts();
+ save('links',order);links=order;shortcuts();notify(t('Shortcut order saved','Järjestys tallennettu'));
 }
 strip.addEventListener('keydown',e=>{
  const anchor=e.target.closest('a');
@@ -171,64 +222,32 @@ window.addEventListener('resize',()=>finishDrag());
 document.addEventListener('keydown',e=>{if(e.key==='Escape')finishDrag()});
 function shortcuts(){
  finishDrag();
- $('#links').innerHTML=links.map(([name,href,icon])=>'<div class="shortcut"><a draggable="false" aria-keyshortcuts="Alt+ArrowLeft Alt+ArrowRight" href="'+esc(href)+'"><span>'+svg(icon,24)+'</span><label>'+esc(name)+'</label></a><button class="edit" title="Edit '+esc(name)+'">'+svg('pen',11)+'</button></div>').join('')+
- '<div class="shortcut"><button id="add"><span>'+svg('plus',20)+'</span>Add</button></div>';
+ $('#links').innerHTML=links.map(([name,href,icon])=>'<div class="shortcut"><a draggable="false" aria-keyshortcuts="Alt+ArrowLeft Alt+ArrowRight" href="'+esc(href)+'"><span>'+svg(icon==='auto'?autoIcon(href):icon,24)+'</span><label>'+esc(name)+'</label></a><button class="edit" title="'+t("Edit ","Muokkaa ")+esc(name)+'">'+svg('pen',11)+'</button></div>').join('')+
+ '<div class="shortcut"><button id="add"><span>'+svg('plus',20)+'</span>'+t('Add','Lisää')+'</button></div>';
  $('#add').onclick=()=>edit(links.length);
  document.querySelectorAll('.shortcut .edit').forEach((b,i)=>{
   b.onclick=()=>edit(i);
  });
 }
-function edit(i){
- const [name='',href='',icon='link']=links[i]||[];
- panel(name?'Edit Shortcut':'Add Shortcut','<form style="display:block" id="edit"><label>Name<input id="name" required maxlength="24" value="'+esc(name)+'"></label><label>Website<input required id="address" placeholder="example.com" value="'+esc(href)+'"></label>'+
- select('symbol','Icon',shortcutIcons,icon)+'<div class="row"><button type="button" id="delete">'+(name?'Delete':'Cancel')+'</button><button class="gold">Save</button></div></form>');
- function finish(){save('links',links);shortcuts();closePanel()}
- $('#delete').onclick=()=>{if(name)links.splice(i,1);finish()};
- $('#address').oninput=e=>e.target.setCustomValidity('');
- $('#edit').onsubmit=e=>{
-  e.preventDefault();const target=url($('#address').value.trim());
-  if(!target){$('#address').setCustomValidity('Enter a website address.');$('#address').reportValidity();return}
-  links[i]=[$('#name').value.trim()||new URL(target).hostname,target,$('#symbol').value];finish();
- };
- $('#name').focus();
-}
 function count(){$('#count').textContent=tasks.filter(t=>!t.done).length||''}
-function todo(index=-1){
- panel('Tasks','<form id="newTask"><div class="taskEntry"><input id="taskText" required maxlength="200" placeholder="Add a task…" aria-label="Task" autocomplete="off"><button class="gold" aria-label="Save task">'+svg(index<0?'plus':'check')+'</button></div></form><div id="list"></div>');
- const input=$('#taskText');
- function update(){save('tasks',tasks);count();todo()}
- if(index>=0)input.value=tasks[index].text;
- $('#newTask').onsubmit=e=>{
-  e.preventDefault();const text=input.value.trim();if(!text)return;
-  const entry={text};
-  if(index<0)tasks.push(entry);else Object.assign(tasks[index],entry);
-  update();
- };
- if(!tasks.length)$('#list').innerHTML='<p>Your tasks will be saved on this device.</p>';
- tasks.map((t,i)=>({...t,i})).sort((a,b)=>+!!a.done- +!!b.done||+!!b.pin- +!!a.pin).forEach(({text,i,done,pin})=>{
-  const row=document.createElement('div');row.className='row task'+(done?' done':'');
-  row.innerHTML='<input aria-label="Complete task" type="checkbox" '+(done?'checked':'')+'><div class="taskCopy"><span>'+esc(text)+'</span></div><button title="Edit">'+svg('pen',13)+'</button><button class="'+(pin?'on':'')+'" title="'+(pin?'Unpin':'Pin')+'">'+svg('thumbtack',14)+'</button><button title="Delete">'+svg('trash',13)+'</button>';
-  row.children[0].onchange=()=>{tasks[i].done=!done;update()};
-  row.children[2].onclick=()=>todo(i);row.children[3].onclick=()=>{tasks[i].pin=!pin;update()};
-  row.children[4].onclick=()=>{tasks.splice(i,1);update()};$('#list').append(row);
- });
- input.focus();
-}
-$('#tasks').onclick=()=>todo();
 const transferKey='legitti-new-tab';
 function selectionForm(data,restoring){
  const fields=[];
- if(data.settings)fields.push(['settings','Settings',[data.settings.name,data.settings.city?.name,data.settings.engine].filter(Boolean).join(' · ')]);
- if(data.links)fields.push(['links','Shortcuts ('+data.links.length+')',data.links.length?data.links.slice(0,4).map(l=>l[0]).join(', ')+(data.links.length>4?'…':''):'Empty list']);
- const action=restoring?'Import':'Export';
- panel(action+' Backup','<p>'+(restoring?'Selected items will replace your current data. Only import files you trust.':'Choose what to save in a local JSON file. Settings include your name and weather location.')+'</p>'+
- fields.map(([id,label,detail])=>'<label class="row backupChoice"><span>'+label+'<small>'+esc(detail)+'</small></span><input type="checkbox" checked value="'+id+'"></label>').join('')+
- '<p>Tasks and notes stay on this device.</p><p id="transferStatus" role="status"></p><div class="row"><button id="cancelTransfer">Back</button><button class="gold" id="transfer">'+action+'</button></div>');
+ if(data.settings)fields.push(['settings',t('Settings','Asetukset'),[data.settings.name,data.settings.city?.name,data.settings.engine].filter(Boolean).join(' · ')]);
+ if(data.links)fields.push(['links',t('Shortcuts (','Pikakuvakkeet (')+data.links.length+')',data.links.length?data.links.slice(0,4).map(l=>l[0]).join(', ')+(data.links.length>4?'…':''):t('Empty list','Tyhjä luettelo')]);
+ for(const [key,title] of [['notes',t('Notes','Muistiinpanot')],['tasks',t('Tasks','Tehtävät')]]){
+  if(data[key])fields.push([key,title+' ('+data[key].length+')',t('Includes order and pins','Sisältää järjestyksen ja kiinnitykset')]);
+ }
+ if(data.feeds)fields.push(['feeds','RSS ('+data.feeds.list.length+')',data.feeds.list.map(f=>new URL(f.address).hostname).join(', ')]);
+ const action=restoring?t('Import','Tuo'):t('Export','Vie');
+ panel(action+t(' Backup',' varmuuskopio'),'<p>'+(restoring?t('Selected items will replace your current data. Only import files you trust.','Valitut tiedot korvataan. Tuo vain luotettavia tiedostoja.'):t('Choose what to save in a local JSON file. Settings include your name and weather location.','Valitse JSON-tiedostoon tallennettavat tiedot. Asetukset sisältävät nimen ja sijainnin.'))+'</p>'+
+ fields.map(([id,label,detail])=>'<label class="row backupChoice"><span>'+label+'<small>'+esc(detail)+'</small></span><input type="checkbox" '+(restoring||!['notes','tasks','feeds'].includes(id)?'checked':'')+' value="'+id+'"></label>').join('')+
+ '<p>'+t('Backups are unencrypted. Feed URLs can contain private keys.','Varmuuskopio on salaamaton. Syöteosoitteet voivat sisältää avaimia.')+'</p><p id="transferStatus" role="status"></p><div class="row"><button id="cancelTransfer">'+t("Back","Takaisin")+'</button><button class="gold" id="transfer">'+action+'</button></div>');
  $('#cancelTransfer').onclick=settings;
  const status=$('#transferStatus');
  $('#transfer').onclick=()=>{
   const keys=Array.from(document.querySelectorAll('.backupChoice input:checked'),el=>el.value);
-  if(!keys.length){status.textContent='Select at least one item.';return}
+  if(!keys.length){status.textContent=t('Select at least one item.','Valitse ainakin yksi kohde.');return}
   if(!restoring){
    const file={app:transferKey,version:1};
    for(const k of keys)file[k]=data[k];
@@ -236,36 +255,61 @@ function selectionForm(data,restoring){
    a.download='Legitti-Tab-'+new Date().toISOString().slice(0,10)+'.json';
    a.href=URL.createObjectURL(new Blob([JSON.stringify(file,null,2)],{type:'application/json'}));
    a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);
-   status.textContent='Backup download started.';
+   notify(t('Backup download started','Varmuuskopion lataus alkoi'));
    return;
   }
-  const old=localStorage.getItem('links');
+  const changed=[];
   try{
-   if(keys.includes('links'))save('links',data.links);
-   if(keys.includes('settings'))save('prefs',data.settings);
+   function write(key,value){
+    const old=localStorage.getItem(key);
+    if(value===null)localStorage.removeItem(key);else save(key,value);
+    changed.push([key,old]);
+   }
+   for(const k of keys){
+    if(k!=='feeds'){write(k==='settings'?'prefs':k,data[k]);continue}
+    const {list,rotate}=data.feeds;
+    const addresses=list.map(f=>f.address);
+    for(const old of subscriptions())if(!addresses.includes(old)){
+     write('feedName:'+old,null);write('feed:'+old,null);
+    }
+    for(const f of list)write('feedName:'+f.address,f.name||null);
+    write('rss',addresses);write('rotateNews',rotate);
+   }
   }catch{
-   if(keys.includes('links'))old===null?localStorage.removeItem('links'):localStorage.setItem('links',old);
-   status.textContent='Not enough browser storage. Nothing was imported.';return;
+   for(const [key,old] of changed.reverse())old===null?localStorage.removeItem(key):localStorage.setItem(key,old);
+   status.textContent=t('Not enough browser storage. Nothing was imported.','Tallennustila ei riitä. Tietoja ei tuotu.');return;
   }
   if(keys.includes('links'))links=data.links;
   if(keys.includes('settings'))prefs=data.settings;
+  if(keys.includes('tasks'))tasks=data.tasks;
+  if(keys.includes('notes'))drawPins();
   render();settings();
-  $('#backupStatus').textContent='Imported '+keys.map(k=>k==='settings'?'settings':links.length+' shortcuts').join(' and ')+'.';
-  $('#backupStatus').scrollIntoView({block:'nearest'});
+  notify(t('Backup imported','Varmuuskopio tuotu'));
  };
 }
 function validateBackup(data){
- if(data?.app!==transferKey||data.version!==1||(!data.links&&!data.settings))throw Error();
+ if(data?.app!==transferKey||data.version!==1||(!data.links&&!data.settings&&!data.tasks&&!data.notes&&!data.feeds))throw Error();
  const clean={};
+ if('feeds' in data){
+  const {rotate,list}=data.feeds;
+  if(typeof rotate!=='boolean'||!Array.isArray(list))throw Error();
+  const seen=new Set();
+  clean.feeds={rotate,list:list.map(({name,address})=>{
+   if(typeof name!=='string'||name.length>48||typeof address!=='string'||!/^https?:\/\//i.test(address)||url(address)!==address||seen.has(address))throw Error();
+   seen.add(address);return {name,address};
+  })};
+ }
  if('settings' in data){
-  const {name,city,weather,shortcuts,quote,unit,engine,theme,clock}=data.settings;
+  const {name,city,weather,shortcuts,quote,unit,engine,theme:originalTheme,hiddenEngines=[],clock,motion=true,seconds=false,lang='en',source='auto'}=data.settings;
+  const theme=originalTheme==='BlackFX'?'Black':originalTheme;
+  if(!Array.isArray(hiddenEngines)||hiddenEngines.includes(engine)||hiddenEngines.some(k=>typeof k!=='string'||!Object.hasOwn(engines,k)))throw Error();
   const {latitude,longitude,name:cityName}=city||{};
   if(typeof name!=='string'||name.length>28||(city!==null&&(typeof cityName!=='string'||!cityName.trim()||cityName.length>256||
      !Number.isFinite(latitude)||Math.abs(latitude)>90||!Number.isFinite(longitude)||Math.abs(longitude)>180))||
-     ![weather,shortcuts,quote].every(flag=>typeof flag==='boolean')||
-     !Object.keys(engines).includes(engine)||!['Gold','Graphite','Black'].includes(theme)||
+      !['en','fi'].includes(lang)||!Object.hasOwn(sources,source)||![weather,shortcuts,quote,motion,seconds].every(flag=>typeof flag==='boolean')||
+     !Object.keys(engines).includes(engine)||!Object.hasOwn(options.theme,theme)||
      !['24 h','12 h'].includes(clock)||!['°C','°F'].includes(unit))throw Error();
-  clean.settings={name,city:city===null?null:{name:cityName,latitude,longitude},weather,shortcuts,quote,unit,engine,theme,clock};
+  clean.settings={hiddenEngines:[...new Set(hiddenEngines)],engineOrder:orderedEngines(data.settings.engineOrder??[]),name,motion,seconds,lang,source,city:city===null?null:{name:cityName,latitude,longitude},weather,shortcuts,quote,unit,engine,theme,clock};
  }
  if('links' in data){
   if(!Array.isArray(data.links)||data.links.length>2000)throw Error();
@@ -277,35 +321,49 @@ function validateBackup(data){
    return [label,href,icon];
   });
  }
+ for(const key of ['tasks','notes']){
+  if(!(key in data))continue;
+  if(!Array.isArray(data[key]))throw Error();
+  clean[key]=data[key].map(item=>{
+   if(typeof item?.text!=='string'||!item.text.trim()||typeof (item.pin??false)!=='boolean')throw Error();
+   const copy={id:crypto.randomUUID(),text:item.text,pin:!!item.pin};
+   if(key==='tasks'){
+    if(typeof (item.done??false)!=='boolean')throw Error();
+    copy.done=!!item.done;
+   }else{
+    if(typeof (item.title??'')!=='string')throw Error();
+    copy.title=item.title||'';
+    if(item.position){
+     const {x,y}=item.position;
+     if(![x,y].every(v=>Number.isFinite(v)&&v>=0&&v<=1))throw Error();
+     copy.position={x,y};
+     const {width,height}=item.position;
+     if(width!=null||height!=null){
+      if(![width,height].every(v=>Number.isFinite(v)&&v>0&&v<=32768))throw Error();
+      Object.assign(copy.position,{width,height});
+     }
+    }
+   }
+   return copy;
+  });
+ }
  return clean;
 }
 function setupTransfer(){
  const file=$('#backupFile'),status=$('#backupStatus');
- $('#export').onclick=()=>selectionForm({settings:prefs,links},false);
+ $('#export').onclick=()=>selectionForm({settings:prefs,links,tasks,notes:read('notes',[]),feeds:{rotate:read('rotateNews',false),list:subscriptions().map(address=>({address,name:read('feedName:'+address,'')}))}},false);
  $('#import').onclick=()=>{file.value='';file.click()};
  file.onchange=async()=>{
   const chosen=file.files[0];if(!chosen)return;
   try{
-   if(chosen.size>2097152)throw Error();
+   if(chosen.size>33554432)throw Error();
    const data=validateBackup(JSON.parse(await chosen.text()));
    if(file.isConnected&&$('#modal').open)selectionForm(data,true);
   }catch{
-   status.textContent='Choose a valid Legitti Tab JSON backup under 2 MB. Nothing changed.';
-   status.scrollIntoView({block:'nearest'});
+   status.textContent=t('Choose a valid Legitti Tab JSON backup under 32 MB. Nothing changed.','Valitse alle 32 Mt:n JSON-varmuuskopio. Tietoja ei muutettu.');
+   notify(status.textContent,true);
   }
  };
-}
-function settings(){
- const fields={theme:['Background',['Gold','Graphite','Black']],clock:['Time format',['24 h','12 h']],unit:['Temperature',['°C','°F']],engine:['Search engine',Object.keys(engines)]};
- panel('Settings','<label>Your name<input id="user" placeholder="Optional" maxlength="28" value="'+esc(prefs.name)+'"></label><button id="city" class="result on">'+svg('location-dot')+esc(prefs.city?.name||'Choose location')+svg('chevron-down',12)+'</button>'+
- Object.entries(fields).map(([k,[label,opts]])=>select('set-'+k,label,opts,prefs[k])).join('')+
- ['weather','shortcuts','quote'].map((k,i)=>'<label class="row">'+['Weather','Shortcuts','Daily quote'][i]+'<input id="set-'+k+'" type="checkbox" '+(prefs[k]?'checked':'')+'></label>').join('')+
- '<div class="transferBox"><strong>Backup &amp; Restore</strong><small>Settings and shortcuts</small><div class="transferActions"><button id="export">'+svg('arrow-right',14)+'Export</button><button id="import">'+svg('arrow-right',14)+'Import</button></div><input hidden type="file" id="backupFile" accept=".json,application/json"><p id="backupStatus" role="status"></p></div>'+
- '<p>Drag shortcuts to reorder. Press / to search.</p><button class="gold" id="done">Save</button><p class="weatherCredit">Weather by <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> · Locations by GeoNames</p>');
- setupTransfer();
- $('#user').oninput=e=>{prefs.name=e.target.value.trim();save('prefs',prefs);tick()};
- $('#city').onclick=places;$('#done').onclick=closePanel;
- document.querySelectorAll('dialog [id^="set-"]').forEach(el=>el.onchange=()=>choose(el.id.slice(4),el.type==='checkbox'?el.checked:el.value));
 }
 $('#settings').onclick=settings;
 async function request(url){
@@ -314,20 +372,24 @@ async function request(url){
  return r.json();
 }
 function places(){
- panel('Weather Location','<form id="lookup"><input placeholder="City or town" aria-label="City or town" id="town" required minlength="2"><button class="gold" aria-label="Find city">'+svg('magnifying-glass')+'</button></form><div id="results"></div><p>Forecasts by <a href="https://open-meteo.com/">Open-Meteo</a> · Locations by GeoNames</p>');
+ panel(t('Weather Location','Sääpaikkakunta'),'<form id="lookup"><input placeholder="'+t("City or town","Paikkakunta")+'" aria-label="'+t("City or town","Paikkakunta")+'" id="town" required minlength="2"><button class="gold" aria-label="'+t("Find city","Hae")+'">'+svg('magnifying-glass')+'</button></form><div id="results"></div><p><a href="https://open-meteo.com/">Open-Meteo</a> · GeoNames</p>');
  $('#town').focus();
  $('#lookup').onsubmit=async e=>{
   e.preventDefault();const results=$('#results'),q=$('#town').value.trim();
-  results.textContent='Searching…';
+  results.textContent=t('Searching…','Haetaan…');
   try{
-   const data=await request('https://geocoding-api.open-meteo.com/v1/search?count=7&name='+encodeURIComponent(q));
+   const data=await request('https://geocoding-api.open-meteo.com/v1/search?count=7&language='+t('en','fi')+'&name='+encodeURIComponent(q));
    if($('#town')?.value.trim()!==q)return;
-   results.textContent=data.results?.length?'':'No results. Try a nearby city.';
-   for(const {name,admin1,country,latitude,longitude} of data.results||[]){
-    const b=document.createElement('button');b.className='result';b.textContent=[...new Set([name,admin1,country].filter(Boolean))].join(', ');
-    b.onclick=()=>{choose('city',{name,latitude,longitude});closePanel()};results.append(b);
+   results.textContent=data.results?.length?'':t('No results. Try a nearby city.','Ei tuloksia. Kokeile lähikaupunkia.');
+   for(const {name,admin1,admin2,admin3,admin4,country,latitude,longitude} of data.results||[]){
+    const b=document.createElement('button');b.className='result';
+    const local=admin4||admin3||admin2;
+    const label=[...new Set([name,local].filter(Boolean))].join(' · ');
+    const region=[...new Set([admin2,admin1,country].filter(x=>x&&x!==local&&x!==name))].join(', ');
+    b.innerHTML='<b>'+esc(label)+'</b><small>'+esc(region)+' · '+latitude.toFixed(4)+', '+longitude.toFixed(4)+'</small>';
+    b.onclick=()=>{choose('city',{name,latitude,longitude});closePanel();notify(t('Location saved','Sijainti tallennettu'))};results.append(b);
    }
-  }catch{results.textContent='City search is unavailable. Please try again.'}
+  }catch{results.textContent=t('City search is unavailable. Please try again.','Haku epäonnistui. Yritä uudelleen.')}
  };
 }
 function condition(code,day){
@@ -335,66 +397,21 @@ function condition(code,day){
  if(code<3)return ['Partly cloudy',day?'part':'night'];
  if(code===3)return ['Cloudy','cloud'];
  if(code===45||code===48)return ['Fog','fog'];
+ if(code===68||code===69)return ['Sleet','snow',code===68?1:2];
  if(code>=95)return ['Thunderstorm','storm'];
  if(code>=71&&code<=77||code===85||code===86)return ['Snow','snow',[75,86].includes(code)?3:2];
  if(code>=51&&code<=82)return [code<60?'Drizzle':'Rain','rain',[55,65,82].includes(code)?3:[51,61,80].includes(code)?1:2];
  return ['Unknown','unknown'];
 }
-function temp(t){return Math.round(prefs.unit==='°F'?t*1.8+32:t)+'°'}
-function showWeather(data,note=''){
- const location='<button class="place" title="Change location">'+svg('fa-pin',15)+'<span>'+esc(prefs.city?.name||'Choose location')+'</span>'+svg('chevron-down',10)+'</button>';
- let html=location;
- if(data){
-  const c=data.current,h=data.hourly,now=c.time.slice(0,13),idx=h.time.findIndex(t=>t.slice(0,13)===now);
-  const current=condition(c.weather_code,c.is_day);
-  html='<div>'+location+'<div class="conditions">'+sky(current,58)+'<span class="temp">'+temp(c.temperature_2m)+'<sup>'+prefs.unit[1]+'</sup></span><div class="data">'+current[0]+'<small>Feels like '+temp(c.apparent_temperature)+'</small></div></div>'+
-   '<div class="metrics">'+svg('fa-high',12)+temp(data.daily.temperature_2m_max[0])+svg('fa-low',12)+temp(data.daily.temperature_2m_min[0])+svg('fa-drop',12)+c.relative_humidity_2m+'% '+svg('fa-wind',14)+(prefs.unit==='°F'?(c.wind_speed_10m*2.23694).toFixed(1)+' mph':c.wind_speed_10m+' m/s')+'</div></div><div id="hoursList">';
-  for(let i=idx;i>=0&&i<idx+6&&i<h.time.length;i++){
-   const hr=Number(h.time[i].slice(11,13));
-   const stamp=prefs.clock==='24 h'?pad(hr)+':00':(hr%12||12)+(hr>=12?' PM':' AM');
-   const [label,kind,strength]=i===idx?current:condition(h.weather_code[i],h.is_day[i]);
-   html+='<div class="hour" title="'+label+' · '+h.precipitation_probability[i]+'% precipitation"><small>'+(i===idx?'Now':stamp)+'</small>'+sky([label,kind,strength],42)+(i===idx?temp(c.temperature_2m):temp(h.temperature_2m[i]))+'</div>';
-  }
-  html+='</div>';
- }
- $('#forecast').innerHTML=html+'<button id="reload" title="Refresh weather" aria-label="Refresh weather">'+svg('rotate-right',13)+'</button>';
- $('.place').onclick=places;$('#reload').onclick=()=>weather(true);$('#notice').textContent=note;
-}
-let seq=0,loading='';
-async function weather(force=false){
- $('#weather').hidden=!prefs.weather;
- if(!prefs.weather){seq++;loading='';return}
- $('#weather').classList.toggle('setup',!prefs.city);
- if(!prefs.city){
-  seq++;loading='';
-  $('#forecast').innerHTML='<button class="place">'+svg('fa-pin',16)+'Choose a weather location'+svg('chevron-down',11)+'</button>';
-  $('#notice').textContent='';
-  $('.place').onclick=places;
-  return;
- }
- const {latitude,longitude}=prefs.city,id=latitude+','+longitude;
- const cache=read('forecast',{}),old=cache.id===id?cache.data:null;
- if(old&&!force&&Date.now()-cache.saved<900000){showWeather(old);return}
- if(loading===id)return;
- loading=id;const token=++seq;
- showWeather(old,old?'Updating…':'Checking weather…');
- try{
-  const args=new URLSearchParams({latitude,longitude,current:'temperature_2m,apparent_temperature,weather_code,is_day,relative_humidity_2m,wind_speed_10m',hourly:'temperature_2m,weather_code,is_day,precipitation_probability',daily:'temperature_2m_max,temperature_2m_min',timezone:'auto',forecast_days:2,wind_speed_unit:'ms'});
-  const data=await request('https://api.open-meteo.com/v1/forecast?'+args);
-  if(token!==seq)return;
-  if(!Number.isFinite(data.current?.temperature_2m))throw Error();
-  showWeather(data);save('forecast',{id,data,saved:Date.now()});
- }catch{
-  if(token===seq)showWeather(old,old?'Offline · Saved '+new Date(cache.saved).toLocaleString():'Weather unavailable. Select a city or retry.');
- }finally{if(token===seq)loading=''}
-}
-let painted;
+function temp(t){if(!Number.isFinite(t))return '—';return Math.round(prefs.unit==='°F'?t*1.8+32:t)+'°'}
 function render(){
- tick();count();shortcuts();
- if(painted!==prefs.theme){landscape(prefs.theme);painted=prefs.theme}
+ if(prefs.theme==='BlackFX'){prefs.theme='Black';save('prefs',prefs)}
+ if(!$('#engines').hidden)engineList($('#engines'));
+ localize();tick();count();shortcuts();drawPins();showNews();
+
  $('#engine').innerHTML=svg(engines[prefs.engine][0],23)+svg('chevron-down',10);
- $('#engine').title=prefs.engine+' · Change search engine';
- $('#quote').hidden=!prefs.quote;$('#links').hidden=!prefs.shortcuts;weather();
+ $('#engine').title=prefs.engine+t(' · Change search engine',' · Vaihda hakukone');
+ $('#quote').hidden=!prefs.quote;$('#links').hidden=!prefs.shortcuts;lastChart=null;weather();
 }
 // Shrink only when the natural layout cannot fit the available height.
 const dashboard=$('#dashboard');
@@ -404,7 +421,7 @@ function fit(){
 }
 new ResizeObserver(fit).observe(dashboard);
 let resizing;
-window.onresize=()=>{fit();clearTimeout(resizing);resizing=setTimeout(()=>landscape(prefs.theme),120)};
+window.onresize=()=>{fit();clearTimeout(resizing);resizing=setTimeout(()=>wallpaper(activeSky),120)};
 window.addEventListener('storage',e=>{
  if(e.key==='tasks'){tasks=read('tasks',[]);count();if($('#newTask')&&!$('#taskText').value)todo()}
  if(e.key==='links'){links=read('links',[]);shortcuts()}
@@ -412,4 +429,3 @@ window.addEventListener('storage',e=>{
 });
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){tick();weather()}});
 setInterval(()=>{if(!document.hidden){tick();weather()}},30000);
-render();
