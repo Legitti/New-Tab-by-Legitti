@@ -1,0 +1,21 @@
+name: Publish New Tab v1.3.0
+on:
+  push:
+    branches: [publish-v1.3.0]
+permissions:
+  contents: write
+jobs:
+  publish:
+    if: github.repository == 'Legitti/New-Tab-by-Legitti'
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - name: Verify release package
+        run: |
+          curl -fsSL --retry 3 "https://raw.githubusercontent.com/Legitti/New-Tab-by-Legitti/$GITHUB_SHA/New-Tab-by-Legitti-1.3.0.zip" -o New-Tab-by-Legitti-1.3.0.zip
+          echo '090713b827546fc08789e6203075a8d84882e1a331741ed8a3f413df36fb5b35  New-Tab-by-Legitti-1.3.0.zip' | sha256sum --check
+          curl -fsSL --retry 3 https://raw.githubusercontent.com/Legitti/New-Tab-by-Legitti/8b99f11c78da73949526a375681391d9538a7f15836142bc679e45198128f6ca/RELEASE.md -o RELEASE.md
+      - name: Publish extension ZIP and release notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create v1.3.0 New-Tab-by-Legitti-1.3.0.zip --repo Legitti/New-Tab-by-Legitti --target 8b99f11c78da73949526a375681391d9538a7f15836142bc679e45198128f6ca --title "New Tab by Legitti v1.3.0" --notes-file RELEASE.md --latest
