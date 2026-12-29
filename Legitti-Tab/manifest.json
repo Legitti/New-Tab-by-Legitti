@@ -1,0 +1,10 @@
+{
+ "manifest_version": 3,
+ "name": "New Tab by Legitti",
+ "version": "1.3.0",
+ "description": "A black and gold new tab with local weather, search, shortcuts, tasks and notes.",
+ "icons": {"128":"icon.png"},
+ "chrome_url_overrides": {"newtab":"index.html"},
+ "host_permissions": ["https://api.open-meteo.com/*","https://geocoding-api.open-meteo.com/*"],
+ "content_security_policy": {"extension_pages":"default-src 'self'; connect-src https://api.open-meteo.com https://geocoding-api.open-meteo.com; object-src 'none'; style-src 'self' 'unsafe-inline'"}
+}
