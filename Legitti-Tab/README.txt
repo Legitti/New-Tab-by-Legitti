@@ -1,4 +1,4 @@
-New Tab by Legitti 1.6.5
+New Tab by Legitti 1.6.7
 Google Chrome and Brave desktop · Manifest V3
 
 To update an existing unpacked installation, copy the contents of New-Tab-by-Legitti into your original installation folder (previously Legitti-Tab) and click Reload on the extension card at chrome://extensions or brave://extensions. Keep the same folder path and do not remove the extension.
@@ -12,7 +12,7 @@ INSTALL
 
 CONTROLS
 • The gear changes language (English or Suomi), your name, background, clock and optional seconds, temperature, search provider and the visible sections.
-• Appearance → High Quality Effects increases wallpaper resolution and smooths cloud and precipitation motion. It defaults to off to save memory and power. Wallpaper Motion and system reduced motion still apply.
+• Appearance → High Quality Effects increases wallpaper resolution (Aurora always uses high resolution) and smooths cloud and precipitation motion. It defaults to off to save memory and power. Wallpaper Motion and system reduced motion still apply.
 • Hidden tabs pause wallpaper effects and release background canvases after ten seconds. Switch off Wallpaper Motion to reduce animation work further.
 • The Appearance → UI Scale slider adjusts the interface from 80% to 150%. The dashboard fits to the available space on smaller displays.
 • Open Appearance from the palette icon in the bottom menu to preview wallpapers. Drag a section by its icon or name, or focus the row and use Alt + Up/Down. Each section can be hidden without deleting content. Moving Pinned notes into the stack leaves individually placed notes where you put them. Switch Weather off to hide the whole card, or turn off Show weather details under Settings → Weather for a compact summary.

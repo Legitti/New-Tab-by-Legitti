@@ -321,7 +321,7 @@ dialog,#engines{background:#020203e8}
 #ticker,#stickies,:is(#stickies,#placedPins) article div{display:flex;align-items:center;gap:10px;min-width:0}
 #ticker{width:100%;border-radius:21px;padding:9px 16px;text-align:left}
 #ticker a,.pinTitle{flex:1;min-width:0}
-#ticker a span,.pinTitle{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#ticker a>span,.pinTitle{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #ticker small{display:block;color:var(--a);margin:0 0 4px}
 #ticker button,:is(#stickies,#placedPins) button{padding:5px}
 #stickies{width:100%;overflow:auto;align-items:stretch;text-align:left}
@@ -608,3 +608,10 @@ body>#tooltip{zoom:var(--ui);inset:auto;margin:0}
 .foldPin svg{transform:rotate(180deg);transition:transform .18s ease-out}
 .folded .foldPin svg{transform:none}
 @media(min-width:1390px){#stickies article.folded{align-self:stretch}.inlineNotes #stickies article.folded{align-self:flex-start}}
+
+#feed .sources svg{display:inline-block;vertical-align:-2px;margin-right:7px}
+#feedIcons{display:grid;grid-template-columns:repeat(auto-fit,minmax(34px,1fr));gap:5px}
+#feedIcons button{display:grid;place-items:center;height:34px;border-radius:11px;border:1px solid transparent;color:#ccc}
+#feedIcons button:hover,#feedIcons button:focus-visible{color:var(--a);background:#ffffff0d}
+#feedIcons button[aria-pressed=true]{color:var(--a);border-color:var(--a);background:#f9b42014}
+#ticker small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

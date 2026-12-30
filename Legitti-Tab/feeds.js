@@ -6,6 +6,12 @@ function subscriptions(){
 function feedName(address){
  return read('feedName:'+address,'')||new URL(address).hostname;
 }
+const feedIcons=new Map([
+ ['rss',['RSS','RSS']],['newspaper',['News','Uutiset']],['pen',['Blog','Blogi']],
+ ['globe',['World','Maailma']],['laptop',['Technology','Teknologia']],['briefcase',['Business','Talous']],
+ ['gamepad',['Games','Pelit']],['film',['Movies','Elokuvat']],['music',['Music','Musiikki']],
+ ['headphones',['Podcasts','Podcastit']],['cloud',['Weather','Sää']],['star',['Favorites','Suosikit']]
+]);
 const intervals=[5,10,15,30,60,180,360];
 function newsPrefs(raw=read('newsPrefs',{}),addresses=subscriptions()){
  // Earlier backups shared timestamps and hidden URLs across subscriptions.
@@ -15,7 +21,8 @@ function newsPrefs(raw=read('newsPrefs',{}),addresses=subscriptions()){
   const {times=false,visible=true,minutes=10,hidden=[]}=entry;
   if(typeof times!=='boolean'||typeof visible!=='boolean'||!intervals.includes(minutes)||
      !Array.isArray(hidden)||hidden.some(x=>typeof x!=='string'||url(x)!==x))throw Error();
-  result[address]={times,visible,minutes,hidden};
+  const icon=feedIcons.has(entry.icon)?entry.icon:'rss';
+  result[address]={times,visible,minutes,hidden,icon};
  }
  return result;
 }
@@ -27,26 +34,54 @@ function newsSetting(address,key,value){
 }
 function storyTime(date){
  if(!Number.isFinite(date))return '';
- return new Date(date).toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit',hour12:prefs.clock==='12 h'});
+ const mins=Math.floor((Date.now()-date)/60000);
+ if(mins<1)return t('Just now','Juuri nyt');
+ const hours=Math.floor(mins/60),days=Math.floor(hours/24);
+ if(days)return days+t(days===1?' day ago':' days ago',' pv sitten');
+ if(hours)return hours+t(hours===1?' hour ago':' hours ago',' t sitten');
+ return mins+t(mins===1?' min ago':' mins ago',' min sitten');
+}
+function relativeStamp(date){
+ return '<span title="'+new Date(date).toISOString()+'" data-published="'+date+'">'+storyTime(date)+'</span>';
+}
+function updateStamps(){
+ for(const el of document.querySelectorAll('span[data-published]')){
+  const label=storyTime(Number(el.dataset.published));
+  if(el.textContent!==label)el.textContent=label;
+ }
 }
 function newsSwitch(id,label,on){
  return '<label class="row">'+label+'<input type="checkbox" class="'+id+'" '+(on?'checked':'')+'></label>';
 }
+function readerTime(date,times){
+ return times?relativeStamp(date):new Date(date).toLocaleDateString('fi-FI');
+}
 function feedControls(active){
- const {times,visible,minutes}=newsPrefs()[active];
+ const {times,visible,minutes,icon}=newsPrefs()[active];
  const duration=m=>m<60?m+' min':m/60+t(' h',' t');
  $('.sources').insertAdjacentHTML('afterend','<div id="feedOptions">'+
+  '<div id="feedIcons" role="group" aria-label="'+t('Feed Icon','Syötteen kuvake')+'">'+
+  [...feedIcons].map(([key,labels])=>rowButton(key,t(...labels)).replace('<button','<button data-icon="'+key+'" aria-pressed="'+(key===icon)+'"')).join('')+'</div>'+
   newsSwitch('showFeed',t('Show on Dashboard','Näytä etusivulla'),visible)+
   newsSwitch('newsTimes',t('Show Publication Times','Näytä julkaisuajat'),times)+
   '<label class="row">'+t('Refresh Interval','Päivitysväli')+'<select id="feedInterval">'+
   intervals.map(m=>'<option value="'+m+'" '+(m===minutes?'selected':'')+'>'+duration(m)+'</option>').join('')+'</select></label></div>');
+ $('#feedIcons').onclick=e=>{
+  const button=e.target.closest('button');
+  if(!button)return;
+  const key=button.dataset.icon;
+  newsSetting(active,'icon',key);
+  for(const b of $('#feedIcons').children)b.setAttribute('aria-pressed',String(b===button));
+  $('.sources [aria-pressed=true] svg').outerHTML=svg(key,14);
+ };
  $('.showFeed').onchange=e=>{
   newsSetting(active,'visible',e.target.checked);
   if(e.target.checked)showNews();
  };
  $('.newsTimes').onchange=e=>{
   newsSetting(active,'times',e.target.checked);
-  for(const stamp of document.querySelectorAll('.post .stamp'))stamp.hidden=!e.target.checked;
+  updateStamps();
+  for(const stamp of document.querySelectorAll('.post small'))stamp.innerHTML=readerTime(Number(stamp.dataset.date),e.target.checked);
  };
 }
 function dashboardFeeds(options=newsPrefs()){
@@ -80,7 +115,7 @@ function stories(){
  const groups=dashboardFeeds(options).map(address=>{
   const hidden=new Set(options[address].hidden);
   return (cachedFeed(address)?.items||[]).filter(item=>!hidden.has(item.href))
-   .map(item=>({...item,source:feedName(address),times:options[address].times}));
+   .map(item=>({...item,source:feedName(address),icon:options[address].icon,times:options[address].times}));
  });
  const all=new Map();
  for(let i=0;i<40;i++)for(const g of groups)if(g[i])all.set(g[i].href,g[i]);
@@ -112,8 +147,9 @@ function showNews(refresh=true){
   restart();
   headlineIndex=(headlineIndex+step+items.length)%items.length;
   const item=items[headlineIndex];
+  open.innerHTML=svg(item.icon,16);
   link.href=item.href;link.dataset.tip=item.title;
-  link.innerHTML='<small>'+esc(item.source)+(item.times&&Number.isFinite(item.date)?' · '+storyTime(item.date):'')+'</small><span>'+esc(item.title)+'</span>';
+  link.innerHTML='<small>'+esc(item.source)+(item.times&&Number.isFinite(item.date)?' · '+relativeStamp(item.date):'')+'</small><span>'+esc(item.title)+'</span>';
   if(!reduced.matches&&step)link.animate([{opacity:.1,translate:'0 4px'},{opacity:1,translate:'none'}],280);
  }
  open.onclick=()=>feeds();prev.onclick=()=>rotate(-1);next.onclick=()=>rotate(1);
@@ -138,6 +174,7 @@ function showNews(refresh=true){
 }
 function refreshDue(){
  if(document.hidden)return;
+ updateStamps();
  const options=newsPrefs(),reader=$('#modal[open] #feed');
  if(reader&&options[reader.dataset.address]&&due(reader.dataset.address,options))reader.refresh();
  if(read('rotateNews',false)&&dashboardFeeds(options).some(u=>due(u,options)))showNews();
@@ -181,9 +218,11 @@ function feeds(active=''){
   news.textContent=t('Add an RSS or Atom URL and allow access to its site.','Lisää RSS- tai Atom-osoite ja salli pääsy sivustolle.');return;
  }
  if(!list.includes(active))active=list[0];
+ const sourceOptions=newsPrefs();
  for(const address of list){
   const b=document.createElement('button'),u=new URL(address);
   b.textContent=read('feedName:'+address,'')||u.hostname+(list.filter(x=>new URL(x).hostname===u.hostname).length>1?u.pathname+u.search:'');
+  b.insertAdjacentHTML('afterbegin',svg(sourceOptions[address].icon,14));
   b.dataset.tip=address;b.setAttribute('aria-pressed',address===active);b.onclick=()=>feeds(address);$('.sources').append(b);
  }
  feedControls(active);
@@ -218,7 +257,7 @@ function feeds(active=''){
  function draw(items){
   const options=newsPrefs()[active],hidden=new Set(options.hidden);
   news.innerHTML=items.map(({href,title,date})=>{
-   const stamp=Number.isFinite(date)?'<small>'+new Date(date).toLocaleDateString('fi-FI')+'<span class="stamp" '+(options.times?'':'hidden')+'> · '+storyTime(date)+'</span></small>':'';
+   const stamp=Number.isFinite(date)?'<small data-date="'+date+'">'+readerTime(date,options.times)+'</small>':'';
    const label=t('Show on Dashboard','Näytä etusivulla');
    return '<div class="story"><a class="post" target="_blank" rel="noopener noreferrer" href="'+esc(href)+'">'+stamp+esc(title)+svg('up-right-from-square',12)+'</a>'+
     '<input type="checkbox" data-tip="'+label+'" aria-label="'+label+' · '+esc(title)+'" '+(hidden.has(href)?'':'checked')+'></div>';

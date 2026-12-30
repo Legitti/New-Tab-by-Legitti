@@ -92,6 +92,32 @@ function summary(data,idx){
  '<div class="metrics">'+svg('fa-high',12)+temp(data.daily.temperature_2m_max[day])+svg('fa-low',12)+temp(data.daily.temperature_2m_min[day])+svg('fa-drop',12)+Math.round(c.relative_humidity_2m)+'% '+svg('fa-wind',14)+speed(c.wind_speed_10m)+'</div><div class="sunRow">'+solar(data,c.time)+
  '<a class="weatherRepo" target="_blank" rel="noopener noreferrer" href="https://github.com/Legitti/Weather-by-Legitti">'+svg('github',14)+'<span>Weather <b>by Legitti</b></span></a></div>';
 }
+// Composite the visible layers once, including any unfinished fade on rapid clicks.
+function captureSky(){
+ const scene=$('#landscape'),bounds=scene.getBoundingClientRect();
+ const layers=scene.querySelectorAll('canvas:not([hidden])');
+ if(!layers.length||!bounds.width||!bounds.height)return;
+ const scale=prefs.theme==='Aurora'?skyResolution():Math.min(1,Math.sqrt(2073600/(bounds.width*bounds.height)));
+ const snapshot=document.createElement('canvas');
+ snapshot.width=Math.ceil(bounds.width*scale);snapshot.height=Math.ceil(bounds.height*scale);
+ const ctx=snapshot.getContext('2d');
+ ctx.scale(scale,scale);
+ for(const layer of layers){
+  if(!layer.width||!layer.height)continue;
+  const rect=layer.getBoundingClientRect();
+  ctx.globalAlpha=Number(getComputedStyle(layer).opacity);
+  ctx.drawImage(layer,rect.left-bounds.left,rect.top-bounds.top,rect.width,rect.height);
+ }
+ return snapshot;
+}
+function fadeSky(snapshot){
+ const scene=$('#landscape');
+ scene.querySelector('.previousSky')?.remove();
+ if(!snapshot)return;
+ snapshot.className='previousSky';scene.append(snapshot);
+ const fade=snapshot.animate([{opacity:1},{opacity:0}],{duration:480,easing:'ease-in-out'});
+ fade.onfinish=fade.oncancel=()=>{snapshot.remove();snapshot.width=0};
+}
 let selectedHour='',lastChart;
 function showWeather(data,note=''){
  const location='<button class="place" data-tip="'+t('Change Location','Vaihda sijaintia')+'">'+svg('fa-pin',15)+'<span>'+esc(prefs.city?.name)+'</span>'+svg('chevron-down',10)+'</button>';
@@ -139,8 +165,17 @@ function showWeather(data,note=''){
  const selected=hours.find(b=>data.hourly.time[+b.dataset.idx]===selectedHour);
  preview(selected?+selected.dataset.idx:-1);
  for(const b of hours)b.onclick=()=>{
-  preview(b.getAttribute('aria-pressed')==='true'?-1:+b.dataset.idx);
-  if(!reduced.matches)$('#summary').animate([{opacity:.3},{opacity:1}],220);
+  const idx=b.getAttribute('aria-pressed')==='true'?-1:+b.dataset.idx;
+  if(idx<0&&!selectedHour)return;
+  const previousSky=!reduced.matches&&prefs.motion!==false?captureSky():null;
+  preview(idx);
+  fadeSky(previousSky);
+  if(!reduced.matches){
+   for(const node of [$('#summary'),$('#previewHour')]){
+    node.getAnimations().forEach(a=>a.cancel());
+    node.animate([{opacity:0},{opacity:1}],{duration:320,easing:'ease-out'});
+   }
+  }
  };
  scroll.scrollLeft=previous;
  const update=()=>{$('#prev').disabled=scroll.scrollLeft<2;$('#next').disabled=scroll.scrollLeft+scroll.clientWidth>=scroll.scrollWidth-2};

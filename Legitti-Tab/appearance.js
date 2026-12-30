@@ -21,7 +21,7 @@ function appearance(){
  panel(t('Appearance','Ulkoasu'),'<div id="looks"><div id="themes">'+themes.map(key=>
   '<button data-theme="'+key+'" aria-pressed="'+(prefs.theme===key)+'"><canvas width="480" height="210"></canvas><span>'+t(key,options.theme[key])+svg('check',13)+'</span></button>').join('')+
   '</div><label class="row">'+t('Wallpaper Motion','Taustan liike')+'<input type="checkbox" id="motion" '+(prefs.motion!==false?'checked':'')+'></label>'+
-  '<label class="row" data-tip="'+t('Sharper backgrounds and smoother weather use more memory and power.','Tarkemmat taustat ja sulavammat säätehosteet käyttävät enemmän muistia ja virtaa.')+'">'+t('High Quality Effects','Laadukkaat tehosteet')+'<input type="checkbox" id="highQuality" '+(prefs.highQuality?'checked':'')+'></label>'+
+  '<label class="row" data-tip="'+t('Aurora always uses a high-resolution background. This setting improves other backgrounds and weather effects.','Revontulet-tausta on aina tarkka. Tämä asetus parantaa muita taustoja ja säätehosteita.')+'">'+t('High Quality Effects','Laadukkaat tehosteet')+'<input type="checkbox" id="highQuality" '+(prefs.highQuality?'checked':'')+'></label>'+
   '<label class="scaleControl"><span>'+t('UI Scale','Käyttöliittymän koko')+'<output for="uiScale" id="scaleValue"></output></span><input id="uiScale" type="range" min="80" max="150" step="1" value="'+(prefs.scale??100)+'"></label>'+
   '<h3>'+t('Dashboard Order','Osioiden järjestys')+'</h3><div id="order"></div><button id="done" class="gold">'+t('Save','Tallenna')+'</button></div>');
  const slider=$('#uiScale'),dialog=$('#modal');

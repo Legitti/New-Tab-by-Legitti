@@ -43,9 +43,10 @@ function lighting(data,date,minute){
 // Small, tileable fractal noise map. The compositor drifts it behind the ridges.
 // Bound decorative surfaces independently of device pixel density.
 function skyResolution(){
- const budget=prefs.highQuality?8300000:2100000;
- return Math.min(prefs.highQuality?Math.max(1.25,devicePixelRatio):devicePixelRatio,
-  prefs.highQuality?2:1.5,Math.sqrt(budget/Math.max(1,innerWidth*innerHeight)));
+ const high=prefs.theme==="Aurora"||prefs.highQuality;
+ const budget=high?8300000:2100000;
+ return Math.min(high?Math.max(1.25,devicePixelRatio):devicePixelRatio,
+  high?2:1.5,Math.sqrt(budget/Math.max(1,innerWidth*innerHeight)));
 }
 function releaseCanvas(el){
  if(el.width||el.height)el.width=el.height=0;
@@ -118,7 +119,8 @@ function atmosphere(state,animated){
    else fxTimer=setTimeout(()=>{frame=requestAnimationFrame(draw)},state.fog?68:32);
   }
   const dt=Math.min(.06,(t-last)/1000);last=t;
-  c.clearRect(0,0,w,h);
+  // Clear the rounded-up edge pixels too, even at fractional render scales.
+  c.clearRect(0,0,canvas.width/scale+1,canvas.height/scale+1);
   if(state.fog){
    c.save();c.scale(1,.18);
    for(let j=0;j<6;j++){
@@ -141,7 +143,9 @@ function atmosphere(state,animated){
    p.y=(p.y+dt*speed+20)%(h+40)-20;
    p.x=(p.x+dt*(snow?drift*6*p.z+19*Math.sin(t*.001+p.offset):speed*slant)+w)%w;
    const side=clamp(Math.abs(p.x/w-.5)*3.2);
-   c.globalAlpha=(.16+.84*side)*(snow ? .76:.36)*p.z*(animated?1:.65);
+   const fade=snow&&!high?clamp((h-12-p.y)/48):1;
+   if(!fade)continue;
+   c.globalAlpha=fade*(.16+.84*side)*(snow ? .76:.36)*p.z*(animated?1:.65);
    c.beginPath();
    if(snow){c.arc(p.x,p.y,.45+p.z*1.7,0,7);c.fill()}
    else{const len=speed*.021;c.lineWidth=.4+p.z*.8;c.moveTo(p.x,p.y);c.lineTo(p.x+len*slant,p.y+len);c.stroke()}
