@@ -13,9 +13,11 @@ jobs:
       - name: Verify release package
         run: |
           curl -fsSL --retry 3 "https://raw.githubusercontent.com/Legitti/New-Tab-by-Legitti/$GITHUB_SHA/New-Tab-by-Legitti-1.6.7.zip" -o New-Tab-by-Legitti-1.6.7.zip
-          echo '19e9e56786edbaafcb21604b76518a523a5901c5366ce0e7e38bd628464998d2  New-Tab-by-Legitti-1.6.7.zip' | sha256sum --check
+          echo '99daf450b1d4704c4c7310c8c8ab1b6adace122d8bfe7d7bc074bfbe70b14b7e  New-Tab-by-Legitti-1.6.7.zip' | sha256sum --check
           curl -fsSL --retry 3 https://raw.githubusercontent.com/Legitti/New-Tab-by-Legitti/$GITHUB_SHA/RELEASE.md -o RELEASE.md
       - name: Publish extension ZIP and release notes
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create v1.6.7 New-Tab-by-Legitti-1.6.7.zip --repo Legitti/New-Tab-by-Legitti --target $GITHUB_SHA --title "New Tab by Legitti v1.6.7" --notes-file RELEASE.md --latest
+        run: |
+          gh release upload v1.6.7 New-Tab-by-Legitti-1.6.7.zip --repo Legitti/New-Tab-by-Legitti --clobber
+          gh release edit v1.6.7 --repo Legitti/New-Tab-by-Legitti --target "$GITHUB_SHA" --notes-file RELEASE.md --latest

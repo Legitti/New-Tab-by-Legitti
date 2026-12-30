@@ -154,6 +154,21 @@ function xmlDocument(text){
  if(doc.querySelector('parsererror'))throw Error();
  return doc;
 }
+function entryDates(node){
+ // Only the entry's own metadata counts, regardless of XML prefix or field order.
+ let date,updated;
+ for(const field of node.children){
+  const name=field.localName.toLowerCase();
+  const edit=['updated','modified','datemodified','lastmodified','lastbuilddate'].includes(name);
+  if(!edit&&!['pubdate','published','date','issued','datepublished'].includes(name))continue;
+  const stamp=Date.parse(field.textContent.trim());
+  if(!Number.isFinite(stamp))continue;
+  if(edit)updated=Math.max(updated??stamp,stamp);
+  else if(date===undefined||name==='pubdate'||name==='published')date=stamp;
+ }
+ if(updated!==undefined&&(date===undefined||updated>date))return {date:date??updated,updated};
+ return {date};
+}
 function entries(xml,base){
  const doc=xmlDocument(xml);
  const items=[...doc.querySelectorAll('item,entry')];
@@ -165,8 +180,7 @@ function entries(xml,base){
   try{
    const href=url(new URL(raw,base).href);
    const title=node.querySelector('title')?.textContent.trim()||href;
-   const date=Date.parse(node.querySelector('pubDate,published,updated')?.textContent);
-   return href?{title,href,date}:null;
+   return href?{title,href,...entryDates(node)}:null;
   }catch{return null}
  }).filter(Boolean);
 }
