@@ -2,7 +2,7 @@
 
 A black and gold new tab for Chrome and Brave on desktop. Check the next few hours of weather, open your favorite sites, or save a quick note without leaving the page.
 
-**[Download v1.6.7 for Chrome and Brave](https://github.com/Legitti/New-Tab-by-Legitti/releases/download/v1.6.7/New-Tab-by-Legitti-1.6.7.zip)** · [Release notes and checksum](https://github.com/Legitti/New-Tab-by-Legitti/releases/tag/v1.6.7)
+**[Download v1.6.7 for Chrome and Brave](https://github.com/Legitti/New-Tab-by-Legitti/releases/download/v1.6.7/New-Tab-by-Legitti-1.6.7.zip)** · [Release notes and checksum](https://github.com/Legitti/New-Tab-by-Legitti/releases/tag/v1.6.7) · [All ZIPs](downloads/)
 
 ![City skyline with a clock, shortcuts and a sample hourly forecast](docs/dashboard.png)
 
