@@ -26,7 +26,7 @@
    tip.style.top=Math.min(y,innerHeight-r.height-8)/uiScale()+'px';
   },430);
  }
- const target=el=>el?.closest?.('[data-tip],button[aria-label]');
+ const target=el=>el?.closest?.('#feed,#ticker,#rss')?null:el?.closest?.('[data-tip],button[aria-label]');
  document.addEventListener('pointerover',e=>{if(!e.buttons&&e.pointerType!=='touch')queue(target(e.target))});
  document.addEventListener('pointerout',e=>{if(target(e.relatedTarget)!==active)hide()});
  document.addEventListener('focusin',e=>{if(e.target.matches(':focus-visible'))queue(target(e.target))});

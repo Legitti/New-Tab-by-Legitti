@@ -20,7 +20,7 @@ a,button,input,select{font:inherit;color:inherit;text-decoration:none}
 button,input,select{border:0;background:none;padding:0;min-width:0}
 button,select{cursor:pointer}
 button,a{transition:color .16s,background .16s,transform .16s,border-color .16s}
-button:hover,a:hover,b{color:var(--a)}
+button:where(:not(#ticker *,#feed *,#rss)):hover,a:where(:not(#ticker *,#feed *)):hover,b{color:var(--a)}
 button:active{transform:scale(.94)}
 :focus-visible{outline:2px solid var(--a);outline-offset:3px}
 svg{display:block;flex:none}svg:not([fill]){fill:currentColor}i{display:inline-flex}
@@ -292,7 +292,7 @@ dialog:has(#savedNotes),dialog:has(#noteForm),dialog:has(#list),dialog:has(#feed
 .post{display:grid;grid-template-columns:1fr auto;align-items:center;gap:6px 12px;padding:14px 8px;color:#fff;font-size:14px;line-height:1.55;overflow-wrap:anywhere}
 .post small{grid-column:1/-1;color:var(--a)}
 .post+.post{border-top:1px solid #ffffff20}
-.post:hover,.post svg{color:var(--a)}
+.post svg{color:var(--a)}
 #manageFeed{overflow-wrap:anywhere}
 @media(max-width:440px){dialog{padding:16px}dialog:has(#savedNotes),dialog:has(#list),dialog:has(#noteForm){padding:14px}#noteForm .row button{padding:7px 4px;font-size:12px}#noteForm .row button svg{display:none}.noteTools button{font-size:13px}.noteTools .gold{padding:11px}.row.task button{padding:5px}.task{gap:3px}#preferences summary{padding:12px}}
 @media(prefers-reduced-motion:reduce){time b,.spin svg{animation:none}}
@@ -306,7 +306,7 @@ dialog:has(#savedNotes),dialog:has(#noteForm),dialog:has(#list),dialog:has(#feed
 #weather{background:#020203cf}
 dialog,#engines{background:#020203e8}
 #preferences details,.noteCard,.task{background:#ffffff08;border-color:#f9b42085}
-.noteActions button.on,:is(#stickies,#placedPins) button:hover,:is(#stickies,#placedPins) button:first-child,#ticker button:first-child,#ticker button:hover,.post small{color:var(--a)}
+.noteActions button.on,:is(#stickies,#placedPins) button:hover,:is(#stickies,#placedPins) button:first-child,#ticker button:first-child,.post small{color:var(--a)}
 #noteText{max-height:max(110px,calc(86dvh - 270px));overflow:auto}
 #results .result{display:grid;gap:6px}
 #results small{line-height:1.55;color:var(--dim)}
@@ -400,7 +400,7 @@ select option{background:#090909;color:#fff}
 header{justify-content:flex-start;padding:18px 2vw 6px}
 header nav{display:flex;gap:3px;padding:4px;background:#030303bd;backdrop-filter:blur(20px);border:1px solid #f9b42091;border-radius:26px;box-shadow:0 6px 22px #0004}
 header nav button{min-height:37px;gap:8px;font-size:13px;border-radius:21px;padding:0 13px}
-header nav button:is(:hover,:focus-visible){color:#fff;background:#f9b42020}
+header nav button:focus-visible{color:#fff}
 header nav #settings{padding:0 11px}
 #count{min-width:20px;padding:3px 5px}
 footer{display:grid;justify-items:center;gap:12px;padding:10px 16px 16px}
@@ -612,6 +612,21 @@ body>#tooltip{zoom:var(--ui);inset:auto;margin:0}
 #feed .sources svg{display:inline-block;vertical-align:-2px;margin-right:7px}
 #feedIcons{display:grid;grid-template-columns:repeat(auto-fit,minmax(34px,1fr));gap:5px}
 #feedIcons button{display:grid;place-items:center;height:34px;border-radius:11px;border:1px solid transparent;color:#ccc}
-#feedIcons button:hover,#feedIcons button:focus-visible{color:var(--a);background:#ffffff0d}
+#feedIcons button:focus-visible{color:var(--a);background:#ffffff0d}
 #feedIcons button[aria-pressed=true]{color:var(--a);border-color:var(--a);background:#f9b42014}
 #ticker small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#renameForm{flex-wrap:wrap}
+#feedAddress{flex:1 0 100%;min-width:0;color:#ddd;overflow-wrap:anywhere;line-height:1.55;font-size:13px}
+#feedAddress small{display:block;color:var(--a);font-weight:bold;font-size:12px}
+#feedBar{flex-wrap:wrap}
+#refreshFeed svg{color:var(--a)}
+#feed .gold:hover{background:var(--a)}
+#ticker a{color:#fff}
+#ticker button:not(:first-child){color:#ddd}
+:is(#stickies,#placedPins) article>div:has(.deletePin){gap:2px}
+:is(#stickies,#placedPins) article>div:has(.deletePin) button{padding:5px 4px;flex-shrink:0}
+:is(#stickies,#placedPins) article>div:has(.deletePin) .pinTitle{flex:1 1 0}
+#deletePin p{color:#ccc;line-height:1.55;overflow-wrap:anywhere}
+#deletePin b{display:block;overflow-wrap:anywhere}
+#deletePin .row{justify-content:flex-end;gap:22px}
+#deletePin .gold{width:auto;padding:12px 20px}

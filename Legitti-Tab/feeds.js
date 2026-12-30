@@ -56,7 +56,7 @@ function relativeStamp(date,updated){
  if(edited)date=updated;
  const prefix=edited?t('Updated ','Päivitetty '):'';
 
- return prefix+'<span title="'+new Date(date).toISOString()+'" data-published="'+date+'">'+storyTime(date)+'</span>';
+ return prefix+'<span data-published="'+date+'">'+storyTime(date)+'</span>';
 }
 function updateStamps(){
  for(const el of document.querySelectorAll('span[data-published]')){
@@ -158,7 +158,7 @@ function stories(){
  const groups=dashboardFeeds(options).map(address=>{
   const hidden=new Set(options[address].hidden);
   return (cachedFeed(address)?.items||[]).filter(item=>!hidden.has(item.href)&&withinAge(item,options[address].days))
-   .map(item=>({...item,source:feedName(address),days:options[address].days,icon:options[address].icon,times:options[address].times}));
+   .map(item=>({...item,address,source:feedName(address),days:options[address].days,icon:options[address].icon,times:options[address].times}));
  });
  const all=new Map();
  for(let i=0;i<40;i++)for(const g of groups)if(g[i])all.set(g[i].href,g[i]);
@@ -180,8 +180,8 @@ function showNews(refresh=true){
  if(!items.length)return;
  for(const item of items)if(item.days)tickerExpiry=Math.min(tickerExpiry,(item.updated??item.date)+item.days*86400000);
  box.hidden=false;
- box.innerHTML=rowButton('rss',t('RSS Feeds','RSS-syötteet'))+'<a target="_blank" rel="noopener noreferrer"></a>'+rowButton('chevron-left',t('Previous','Edellinen'))+rowButton('chevron-right',t('Next','Seuraava'));
- const [open,prev,next]=box.querySelectorAll('button'),link=box.querySelector('a');
+ box.innerHTML=rowButton('rss',t('RSS Feeds','RSS-syötteet'))+'<a target="_blank" rel="noopener noreferrer"></a>'+rowButton('rotate-right',t('Refresh Feed','Päivitä syöte'))+rowButton('chevron-left',t('Previous','Edellinen'))+rowButton('chevron-right',t('Next','Seuraava'));
+ const [open,refreshFeed,prev,next]=box.querySelectorAll('button'),link=box.querySelector('a');
  function restart(){
   clearInterval(tickerTimer);
   if(items.length>1)tickerTimer=setInterval(()=>{
@@ -193,11 +193,22 @@ function showNews(refresh=true){
   headlineIndex=(headlineIndex+step+items.length)%items.length;
   const item=items[headlineIndex];
   open.innerHTML=svg(item.icon,16);
-  link.href=item.href;link.dataset.tip=item.title;
+  link.href=item.href;
   link.innerHTML='<small>'+esc(item.source)+(item.times&&Number.isFinite(item.date)?' · '+relativeStamp(item.date,item.updated):'')+'</small><span>'+esc(item.title)+'</span>';
   if(!reduced.matches&&step)link.animate([{opacity:.1,translate:'0 4px'},{opacity:1,translate:'none'}],280);
  }
- open.onclick=()=>feeds();prev.onclick=()=>rotate(-1);next.onclick=()=>rotate(1);
+ open.onclick=()=>feeds(items[headlineIndex].address);
+ refreshFeed.onclick=async()=>{
+  const {address}=items[headlineIndex];
+  refreshFeed.disabled=true;refreshFeed.classList.add('spin');
+  try{
+   await getFeed(address,true);
+   headlineIndex=Math.max(0,stories().findIndex(item=>item.address===address));
+   notify(t('Feed updated','Syöte päivitetty'));
+  }catch{notify(t('Could not update feed','Syötteen päivitys epäonnistui'),true)}
+  finally{showNews(false)}
+ };
+ prev.onclick=()=>rotate(-1);next.onclick=()=>rotate(1);
  let accumulated=0,lastWheel=-Infinity;
  box.onwheel=e=>{
   if(items.length<2||e.ctrlKey)return;
@@ -242,7 +253,7 @@ window.addEventListener('storage',e=>{
 });
 function feeds(active=''){
  const list=subscriptions();
- panel(t('RSS Feeds','RSS-syötteet'),'<div id="feed"><form id="connect"><input type="url" required id="feedUrl" aria-label="RSS / Atom" placeholder="https://…" value="'+(list.length?'':exampleFeed)+'"><button class="gold">'+svg('plus',14)+t('Add','Lisää')+'</button></form><div class="sources"></div><div class="row" id="feedBar"><button id="renameFeed">'+svg('pen',14)+t('Rename','Nimeä uudelleen')+'</button><button id="manageFeed">'+svg('trash',14)+t('Remove','Poista')+'</button><button id="refreshFeed" data-tip="'+t('Refresh','Päivitä')+'">'+svg('rotate-right')+'</button></div><form id="renameForm" hidden><input id="feedName" maxlength="48" aria-label="'+t('Feed Name','Syötteen nimi')+'"><button type="button" id="cancelRename">'+svg('fa-close',16)+'</button><button class="gold">'+t('Save','Tallenna')+'</button></form><div id="news" class="collection"></div></div>');
+ panel(t('RSS Feeds','RSS-syötteet'),'<div id="feed"><form id="connect"><input type="url" required id="feedUrl" aria-label="RSS / Atom" placeholder="https://…" value="'+(list.length?'':exampleFeed)+'"><button class="gold">'+svg('plus',14)+t('Add','Lisää')+'</button></form><div class="sources"></div><div class="row" id="feedBar"><button id="renameFeed">'+svg('pen',14)+t('Edit','Muokkaa')+'</button><button id="manageFeed">'+svg('trash',14)+t('Remove','Poista')+'</button><button id="refreshFeed">'+svg('rotate-right',14)+t('Refresh','Päivitä')+'</button></div><form id="renameForm" hidden><div id="feedAddress"><small>'+t('Feed URL','Syötteen osoite')+'</small><span></span></div><input id="feedName" maxlength="48" aria-label="'+t('Feed Name','Syötteen nimi')+'"><button type="button" id="cancelRename">'+svg('fa-close',16)+'</button><button class="gold">'+t('Save','Tallenna')+'</button></form><div id="news" class="collection"></div></div>');
 
  const box=$('#feed'),news=$('#news'),btn=$('#refreshFeed');
  $('#connect').onsubmit=async e=>{
@@ -284,6 +295,7 @@ function feeds(active=''){
   if(due(active))box.refresh();
  };
  const rename=$('#renameForm'),name=$('#feedName');
+ $('#feedAddress span').textContent=active;
  name.placeholder=new URL(active).hostname;
  $('#cancelRename').setAttribute('aria-label',t('Cancel','Peruuta'));
  function editing(on){

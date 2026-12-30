@@ -213,6 +213,27 @@ function togglePin(id){
  item.pin=!item.pin;if(!item.pin)delete item.position;save('notes',list);drawPins();
  notify(item.pin?t('Pinned to dashboard','Kiinnitetty etusivulle'):t('Unpinned','Kiinnitys poistettu'));
 }
+function confirmPinDelete(note){
+ panel(t('Delete Note?','Poistetaanko muistiinpano?'),
+  '<div id="deletePin"><b>'+esc(note.title||t('Note','Muistiinpano'))+'</b><p>'+esc(note.text.slice(0,180))+'</p>'+
+  '<p>'+t('This removes the note from the dashboard and Notes.','Muistiinpano poistetaan etusivulta ja muistiinpanoista.')+'</p>'+
+  '<div class="row"><button id="keepPin">'+t('Cancel','Peruuta')+'</button><button class="gold" id="confirmDelete">'+svg('trash',14)+t('Delete','Poista')+'</button></div></div>');
+ $('#keepPin').onclick=closePanel;
+ $('#keepPin').focus();
+ $('#confirmDelete').onclick=()=>{
+  const items=read('notes',[]),i=items.findIndex(v=>v.id===note.id);
+  if(i<0){closePanel();drawPins();return}
+  if(items[i].title!==note.title||items[i].text!==note.text)return confirmPinDelete(items[i]);
+  const [removed]=items.splice(i,1);
+  save('notes',items);closePanel();drawPins();
+  notify(t('Note deleted','Muistiinpano poistettu'),false,()=>{
+   const current=read('notes',[]);
+   if(!current.some(v=>v.id===removed.id)){
+    current.splice(i,0,removed);save('notes',current);drawPins();
+   }
+  });
+ };
+}
 function drawPins(){
  const area=$('#stickies'),pins=read('notes',[]).filter(n=>n.pin);
  const floating=$('#placedPins');
@@ -234,7 +255,10 @@ function drawPins(){
    if(!item)return;
    item.collapsed=!item.collapsed;save('notes',items);setFolded(item.collapsed);
   };
-  copy.after(fold);setFolded(!!n.collapsed);
+  copy.insertAdjacentHTML('afterend',rowButton('trash',t('Delete Note','Poista muistiinpano')));
+  const remove=copy.nextElementSibling;
+  remove.className='deletePin';remove.onclick=()=>confirmPinDelete(n);
+  remove.after(fold);setFolded(!!n.collapsed);
   unpin.onclick=()=>togglePin(n.id);edit.onclick=()=>compose(n);inline.onclick=()=>editPin(card,n);copy.onclick=()=>copyText(noteClipboard(n.text));
   const corner=document.createElement('span');
   corner.className='pinResize';corner.dataset.tip=t('Drag to resize','Muuta kokoa vetämällä');

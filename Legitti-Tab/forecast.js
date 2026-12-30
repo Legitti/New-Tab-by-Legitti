@@ -144,7 +144,6 @@ function showWeather(data,note=''){
  $('#forecast').innerHTML=html;
  $('.place').onclick=places;$('#reload').onclick=()=>{
   selectedHour='';
-  if($('#hoursList'))$('#hoursList').scrollLeft=0;
   weather(true);
  };
  $('#notice').textContent=note||(data?.fallback?t('Using Open-Meteo · Selected source unavailable','Käytössä Open-Meteo · Valittu lähde ei ole saatavilla'):'');
@@ -201,6 +200,26 @@ function showWeather(data,note=''){
  };
 }
 let seq=0,loading='',shown='';
+// Let the request and the return to Now run together, including on fast responses.
+async function returnToNow(scroll){
+ if(!scroll)return;
+ if(reduced.matches||document.hidden){scroll.scrollLeft=0;return}
+ const start=scroll.scrollLeft;
+ const duration=start?Math.min(460,220+start*.18):210;
+ const track=scroll.querySelector('#hourTrack');
+ const fade=track.animate([{opacity:1},{opacity:.52,offset:.36},{opacity:1}],duration);
+ let frame;
+ function move(){
+  if(!scroll.isConnected)return;
+  const t=Math.min(1,fade.currentTime/duration);
+  scroll.scrollLeft=start*(1-t)**3;
+  if(t<1)frame=requestAnimationFrame(move);
+ }
+ if(start)move();
+ try{await fade.finished}catch{}
+ cancelAnimationFrame(frame);
+ scroll.scrollLeft=0;
+}
 async function weather(force=false){
  $('#weather').hidden=!prefs.weather;
  $('#weather').classList.toggle('compact',prefs.weatherInfo===false);
@@ -225,6 +244,7 @@ async function weather(force=false){
  loading=id;const token=++seq;lastChart=null;
  if(!old)wallpaper(null);
  showWeather(old,old?'':t('Checking weather…','Haetaan säätä…'));
+ const returning=force?returnToNow($('#hoursList')):null;
  $('#reload').classList.add('spin');$('#reload').disabled=true;
  try{
   const args=new URLSearchParams({latitude,longitude,current:'temperature_2m,apparent_temperature,weather_code,is_day,relative_humidity_2m,wind_speed_10m,wind_direction_10m,cloud_cover',hourly:'temperature_2m,apparent_temperature,weather_code,is_day,relative_humidity_2m,wind_speed_10m,wind_direction_10m,cloud_cover,precipitation_probability,precipitation',daily:'temperature_2m_max,temperature_2m_min,sunrise,sunset',timezone:'auto',forecast_days:3,wind_speed_unit:'ms'});
@@ -242,11 +262,16 @@ async function weather(force=false){
    try{await addFMI(data,latitude,longitude)}catch{data.fallback=true}
   }
   if(token!==seq)return;
+  if(returning)await returning;
+  if(token!==seq)return;
   const saved=Date.now();
-  showWeather(data);save('forecast',{id,data,saved});
+  if(force)selectedHour='';
+  showWeather(data);
+  save('forecast',{id,data,saved});
   lastChart=[saved,id,prefs.lang,prefs.city.name,prefs.unit,prefs.clock].join('|');
   if(force)notify(t('Weather updated','Säätiedot päivitetty'));
  }catch{
+  if(returning)await returning;
   if(token===seq){
    showWeather(old,old?t('Offline · Saved ','Ei yhteyttä · Tallennettu ')+new Date(cache.saved).toLocaleString():t('Weather unavailable. Try again.','Säätiedot eivät ole saatavilla. Yritä uudelleen.'));
    if(!old||Date.now()-cache.saved>=10800000)wallpaper(null);
