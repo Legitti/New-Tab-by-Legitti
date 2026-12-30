@@ -22,7 +22,7 @@ To update an existing installation, replace the files in the same folder and cli
 - **Weather** · Save multiple locations and switch between them from the weather card. Select an hour to preview the forecast and sky. The next 24 hours show precipitation, wind and temperature. Choose Open-Meteo, ECMWF, DWD, NOAA or regional FMI data.
 - **Appearance** · Open the palette in the bottom menu to rearrange or hide dashboard sections, slide the UI scale from 80% to 150%, and preview backgrounds. Pick City, Gold, Aurora or Black. Switch between English and Finnish and show seconds on a 12- or 24-hour clock.
 - **High Quality Effects** · Enable this in Appearance for sharper wallpapers and smoother motion. Aurora always uses a high-resolution background, even when this option is off.
-- **Headlines** · Connect RSS or Atom feeds, rename them and enable rotating headlines. Choose from 12 icons for each source. Set relative publication times, dashboard visibility and refresh intervals separately for each feed. Hide individual stories without removing them from the reader. Scroll over a headline to go back or forward.
+- **Headlines** · Connect RSS or Atom feeds, rename them and enable rotating headlines. Choose from 12 icons for each source. Set article age limits, relative timestamps, dashboard visibility and refresh intervals separately for each feed. Hide individual stories without removing them from the reader. Scroll over a headline to go back or forward.
 - **Notes and tasks** · Switch tabs inside Notes. The badge counts unfinished tasks.
 - **Pinned notes** · Collapse individual notes to save space. Click the pencil to edit a note directly on the dashboard. Drag to move it, resize from the corner or click its title for the full editor. Notes save as you type. Copy a color from its swatch or a list as plain text.
 - **Shortcuts** · Click to open a site. Right-click a shortcut or focus it and press **F2** to edit it. You can also use **Add → Manage Shortcuts**.
@@ -37,7 +37,7 @@ To update an existing installation, replace the files in the same folder and cli
 
 Settings, shortcuts, tasks, notes and cached data stay in this browser profile. No sign-in or analytics. Clipboard access happens when you click Paste or Copy.
 
-City searches and forecast coordinates go to Open-Meteo. The regional FMI option requests forecasts from the Finnish Meteorological Institute. RSS and Atom requests go to sites you approve. Update checks use the public GitHub releases API. Searches go to your selected engine.
+City searches and forecast coordinates go to Open-Meteo. The regional FMI option requests forecasts from the Finnish Meteorological Institute. RSS and Atom requests go to sites you approve. Iltalehti feed refreshes may also fetch up to three older or live article pages without cookies to check for edits. Update checks use the public GitHub releases API. Searches go to your selected engine.
 
 In **Settings → Backup & Restore**, choose which sections to export or replace. A backup can contain your name, location, notes, tasks and private feed URLs. The JSON file is unencrypted. Keep it private.
 

@@ -12,6 +12,16 @@ const feedIcons=new Map([
  ['gamepad',['Games','Pelit']],['film',['Movies','Elokuvat']],['music',['Music','Musiikki']],
  ['headphones',['Podcasts','Podcastit']],['cloud',['Weather','Sää']],['star',['Favorites','Suosikit']]
 ]);
+const feedAges=new Map([
+ [0,['All Time','Kaikki']],[1,['24 Hours','24 tuntia']],[3,['3 Days','3 päivää']],
+ [7,['1 Week','1 viikko']],[14,['2 Weeks','2 viikkoa']],[30,['1 Month','1 kuukausi']],
+ [90,['3 Months','3 kuukautta']]
+]);
+function withinAge(item,days){
+ if(!days)return true;
+ const stamp=item.updated??item.date;
+ return Number.isFinite(stamp)&&stamp>=Date.now()-days*86400000;
+}
 const intervals=[5,10,15,30,60,180,360];
 function newsPrefs(raw=read('newsPrefs',{}),addresses=subscriptions()){
  // Earlier backups shared timestamps and hidden URLs across subscriptions.
@@ -22,7 +32,7 @@ function newsPrefs(raw=read('newsPrefs',{}),addresses=subscriptions()){
   if(typeof times!=='boolean'||typeof visible!=='boolean'||!intervals.includes(minutes)||
      !Array.isArray(hidden)||hidden.some(x=>typeof x!=='string'||url(x)!==x))throw Error();
   const icon=feedIcons.has(entry.icon)?entry.icon:'rss';
-  result[address]={times,visible,minutes,hidden,icon};
+  result[address]={times,visible,minutes,hidden,icon,days:feedAges.has(entry.days)?entry.days:0};
  }
  return result;
 }
@@ -61,13 +71,15 @@ function readerTime(date,times,updated){
  return times?relativeStamp(date,updated):new Date(date).toLocaleDateString('fi-FI');
 }
 function feedControls(active){
- const {times,visible,minutes,icon}=newsPrefs()[active];
+ const {times,visible,minutes,icon,days}=newsPrefs()[active];
  const duration=m=>m<60?m+' min':m/60+t(' h',' t');
  $('.sources').insertAdjacentHTML('afterend','<div id="feedOptions">'+
   '<div id="feedIcons" role="group" aria-label="'+t('Feed Icon','Syötteen kuvake')+'">'+
   [...feedIcons].map(([key,labels])=>rowButton(key,t(...labels)).replace('<button','<button data-icon="'+key+'" aria-pressed="'+(key===icon)+'"')).join('')+'</div>'+
   newsSwitch('showFeed',t('Show on Dashboard','Näytä etusivulla'),visible)+
   newsSwitch('newsTimes',t('Show Relative Times','Näytä suhteelliset ajat'),times)+
+  '<label class="row">'+t('Article Age','Artikkelien ikä')+'<select id="feedAge">'+
+  [...feedAges].map(([n,label])=>'<option value="'+n+'" '+(n===days?'selected':'')+'>'+t(...label)+'</option>').join('')+'</select></label>'+
   '<label class="row">'+t('Refresh Interval','Päivitysväli')+'<select id="feedInterval">'+
   intervals.map(m=>'<option value="'+m+'" '+(m===minutes?'selected':'')+'>'+duration(m)+'</option>').join('')+'</select></label></div>');
  $('#feedIcons').onclick=e=>{
@@ -94,11 +106,37 @@ function dashboardFeeds(options=newsPrefs()){
 function due(address,options=newsPrefs()){
  return Date.now()-(cachedFeed(address)?.saved||0)>=options[address].minutes*60000;
 }
-let tickerTimer,headlineIndex=0;
+let tickerTimer,headlineIndex=0,tickerExpiry=Infinity;
 const inProgress=new Map();
 function cachedFeed(address){
  const old=read('headlines',null);
  return read('feed:'+address,old?.url===address?old:null);
+}
+// Iltalehti live stories retain their original pubDate in RSS. Only query
+// article metadata on the already permitted origin, without tracking parameters.
+async function iltalehtiDates(address,items,cache){
+ const origin=new URL(address).origin;
+ if(origin!=='https://www.iltalehti.fi')return;
+ const candidates=[];
+ for(const item of items){
+  if(item.updated||!Number.isFinite(item.date))continue;
+  const link=new URL(item.href);
+  if(link.origin!==origin||!/^\/[\w-]+\/a\/[a-f0-9-]{36}$/i.test(link.pathname))continue;
+  const previous=cache?.items.find(old=>old.href===item.href)?.updated;
+  if(previous>item.date)item.updated=previous;
+  if(!withinAge({date:item.date},1)||/IL seuraa|liveseuranta/i.test(item.title))
+   candidates.push({item,url:origin+link.pathname});
+ }
+ await Promise.allSettled(candidates.slice(0,3).map(async({item,url})=>{
+  const response=await fetch(url,{credentials:'omit',referrerPolicy:'no-referrer',redirect:'error',signal:AbortSignal.timeout(4500)});
+  if(!response.ok||Number(response.headers.get('content-length'))>3000000)return;
+  const html=await response.text();
+  if(html.length>3000000)return;
+  // Inspect only the metadata tag. Never load the page's subresources.
+  const tag=html.match(/<meta\b[^>]*\bitemprop=["']dateModified["'][^>]*>/i)?.[0];
+  const stamp=Date.parse(tag?.match(/\bcontent=["']([^"']+)["']/i)?.[1]);
+  if(stamp>(item.updated??item.date)&&stamp<=Date.now()+60000)item.updated=stamp;
+ }));
 }
 function getFeed(address,force=false){
  if(inProgress.has(address))return inProgress.get(address);
@@ -107,6 +145,7 @@ function getFeed(address,force=false){
   if(!force&&cache&&!due(address))return cache.items;
   if(!await originAccess(address,false))throw Error();
   const items=entries(await fetchXML(address),address);
+  await iltalehtiDates(address,items,cache);
   if(subscriptions().includes(address)){
    try{save('feed:'+address,{saved:Date.now(),items})}catch{}
   }
@@ -118,8 +157,8 @@ function stories(){
  const options=newsPrefs();
  const groups=dashboardFeeds(options).map(address=>{
   const hidden=new Set(options[address].hidden);
-  return (cachedFeed(address)?.items||[]).filter(item=>!hidden.has(item.href))
-   .map(item=>({...item,source:feedName(address),icon:options[address].icon,times:options[address].times}));
+  return (cachedFeed(address)?.items||[]).filter(item=>!hidden.has(item.href)&&withinAge(item,options[address].days))
+   .map(item=>({...item,source:feedName(address),days:options[address].days,icon:options[address].icon,times:options[address].times}));
  });
  const all=new Map();
  for(let i=0;i<40;i++)for(const g of groups)if(g[i])all.set(g[i].href,g[i]);
@@ -127,6 +166,7 @@ function stories(){
 }
 function showNews(refresh=true){
  scheduleFeeds();
+ tickerExpiry=Infinity;
  const box=$('#ticker');clearInterval(tickerTimer);
  if(document.hidden)return;
  box.hidden=true;
@@ -138,6 +178,7 @@ function showNews(refresh=true){
  }
  const items=stories();
  if(!items.length)return;
+ for(const item of items)if(item.days)tickerExpiry=Math.min(tickerExpiry,(item.updated??item.date)+item.days*86400000);
  box.hidden=false;
  box.innerHTML=rowButton('rss',t('RSS Feeds','RSS-syötteet'))+'<a target="_blank" rel="noopener noreferrer"></a>'+rowButton('chevron-left',t('Previous','Edellinen'))+rowButton('chevron-right',t('Next','Seuraava'));
  const [open,prev,next]=box.querySelectorAll('button'),link=box.querySelector('a');
@@ -180,6 +221,8 @@ function refreshDue(){
  if(document.hidden)return;
  updateStamps();
  const options=newsPrefs(),reader=$('#modal[open] #feed');
+ if(reader?.expiry<Date.now())reader.refilter();
+ if(tickerExpiry<Date.now())showNews(false);
  if(reader&&options[reader.dataset.address]&&due(reader.dataset.address,options))reader.refresh();
  if(read('rotateNews',false)&&dashboardFeeds(options).some(u=>due(u,options)))showNews();
 }
@@ -231,6 +274,11 @@ function feeds(active=''){
  }
  feedControls(active);
  box.dataset.address=active;box.refresh=()=>{if(!btn.disabled)load()};
+ let loaded=[];
+ $('#feedAge').onchange=e=>{
+  newsSetting(active,'days',Number(e.target.value));
+  draw(loaded);
+ };
  $('#feedInterval').onchange=e=>{
   newsSetting(active,'minutes',Number(e.target.value));
   if(due(active))box.refresh();
@@ -260,12 +308,16 @@ function feeds(active=''){
  };
  function draw(items){
   const options=newsPrefs()[active],hidden=new Set(options.hidden);
-  news.innerHTML=items.map(({href,title,date,updated})=>{
+  loaded=items;
+  const filtered=items.filter(item=>withinAge(item,options.days));
+  box.expiry=options.days?Math.min(...filtered.map(item=>(item.updated??item.date)+options.days*86400000)):Infinity;
+  box.refilter=()=>draw(loaded);
+  news.innerHTML=filtered.map(({href,title,date,updated})=>{
    const stamp=Number.isFinite(date)?'<small data-date="'+date+'"'+(Number.isFinite(updated)?' data-updated="'+updated+'"':'')+'>'+readerTime(date,options.times,updated)+'</small>':'';
    const label=t('Show on Dashboard','Näytä etusivulla');
    return '<div class="story"><a class="post" target="_blank" rel="noopener noreferrer" href="'+esc(href)+'">'+stamp+esc(title)+svg('up-right-from-square',12)+'</a>'+
     '<input type="checkbox" data-tip="'+label+'" aria-label="'+label+' · '+esc(title)+'" '+(hidden.has(href)?'':'checked')+'></div>';
-  }).join('')||'<p>'+t('No entries yet.','Ei vielä julkaisuja.')+'</p>';
+  }).join('')||'<p>'+(options.days?t('No articles in this period.','Ei artikkeleita tältä ajalta.'):t('No entries yet.','Ei vielä julkaisuja.'))+'</p>';
   news.onchange=e=>{
    const href=e.target.closest('.story').querySelector('a').href;
    const current=new Set(newsPrefs()[active].hidden);

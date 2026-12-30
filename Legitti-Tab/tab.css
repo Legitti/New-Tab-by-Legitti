@@ -540,7 +540,7 @@ body:has(dialog[open] #looks) #dashboard{width:calc(100% - 445px)}
 .sectionDrag:hover{background:#f9b42010}
 .moving .sectionDrag{cursor:grabbing}
 #feedOptions{margin:12px 0}
-#feedInterval{width:108px;padding:8px 12px;border-radius:12px;border:1px solid #f9b42088;background:#080808;font-size:14px}
+#feedInterval,#feedAge{width:138px;padding:8px 12px;border-radius:12px;border:1px solid #f9b42088;background:#080808;font-size:14px}
 
 .sunRow{gap:10px;justify-content:space-between;line-height:18px}
 .solar,#previewHour{white-space:nowrap;flex:none}

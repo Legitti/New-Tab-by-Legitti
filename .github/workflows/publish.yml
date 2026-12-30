@@ -13,7 +13,7 @@ jobs:
       - name: Verify release package
         run: |
           curl -fsSL --retry 3 "https://raw.githubusercontent.com/Legitti/New-Tab-by-Legitti/$GITHUB_SHA/New-Tab-by-Legitti-1.6.7.zip" -o New-Tab-by-Legitti-1.6.7.zip
-          echo '99daf450b1d4704c4c7310c8c8ab1b6adace122d8bfe7d7bc074bfbe70b14b7e  New-Tab-by-Legitti-1.6.7.zip' | sha256sum --check
+          echo 'f1675d47b9d82ef557820b8de54be8c21f95b25075be300e25e0352e591fdb9e  New-Tab-by-Legitti-1.6.7.zip' | sha256sum --check
           curl -fsSL --retry 3 https://raw.githubusercontent.com/Legitti/New-Tab-by-Legitti/$GITHUB_SHA/RELEASE.md -o RELEASE.md
       - name: Publish extension ZIP and release notes
         env:
