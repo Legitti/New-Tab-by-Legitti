@@ -182,7 +182,7 @@ async function originAccess(address,ask){
  return ask?chrome.permissions.request(access):chrome.permissions.contains(access);
 }
 const options={
- theme:{Gold:'Kulta',Graphite:'Grafiitti',City:'Kaupunki',Black:'Musta'},
+ theme:{Gold:'Kulta',Aurora:'Revontulet',City:'Kaupunki',Black:'Musta'},
  clock:{'24 h':'24 h','12 h':'12 h'},unit:{'°C':'°C','°F':'°F'}
 };
 function select(id,label,opts,value){

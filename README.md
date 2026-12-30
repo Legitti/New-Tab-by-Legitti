@@ -2,7 +2,7 @@
 
 A black and gold new tab for Chrome and Brave on desktop. Check the next few hours of weather, open your favorite sites, or save a quick note without leaving the page.
 
-**[Download v1.6.3 for Chrome and Brave](https://github.com/Legitti/New-Tab-by-Legitti/releases/download/v1.6.3/New-Tab-by-Legitti-1.6.3.zip)** · [Release notes and checksum](https://github.com/Legitti/New-Tab-by-Legitti/releases/tag/v1.6.3)
+**[Download v1.6.5 for Chrome and Brave](https://github.com/Legitti/New-Tab-by-Legitti/releases/download/v1.6.5/New-Tab-by-Legitti-1.6.5.zip)** · [Release notes and checksum](https://github.com/Legitti/New-Tab-by-Legitti/releases/tag/v1.6.5)
 
 ![City skyline with a clock, shortcuts and a sample hourly forecast](docs/dashboard.png)
 
@@ -20,10 +20,11 @@ To update an existing installation, replace the files in the same folder and cli
 ## Make it yours
 
 - **Weather** · Save multiple locations and switch between them from the weather card. Select an hour to preview the forecast and sky. The next 24 hours show precipitation, wind and temperature. Choose Open-Meteo, ECMWF, DWD, NOAA or regional FMI data.
-- **Appearance** · Open the palette in the bottom menu to rearrange or hide dashboard sections, set UI scale from 80% to 150%, and preview backgrounds. Pick City, Gold, Graphite or Black. Switch between English and Finnish and show seconds on a 12- or 24-hour clock.
+- **Appearance** · Open the palette in the bottom menu to rearrange or hide dashboard sections, slide the UI scale from 80% to 150%, and preview backgrounds. Pick City, Gold, Aurora or Black. Switch between English and Finnish and show seconds on a 12- or 24-hour clock.
+- **High Quality Effects** · Enable this in Appearance for sharper wallpapers and smoother motion. Leave it off to save memory and power.
 - **Headlines** · Connect RSS or Atom feeds, rename them and enable rotating headlines. Choose publication times, dashboard visibility and refresh intervals separately for each feed. Hide individual stories without removing them from the reader. Scroll over a headline to go back or forward.
 - **Notes and tasks** · Switch tabs inside Notes. The badge counts unfinished tasks.
-- **Pinned notes** · Click the pencil to edit a note directly on the dashboard. Drag to move it, resize from the corner or click its title for the full editor. Notes save as you type. Copy a color from its swatch or a list as plain text.
+- **Pinned notes** · Collapse individual notes to save space. Click the pencil to edit a note directly on the dashboard. Drag to move it, resize from the corner or click its title for the full editor. Notes save as you type. Copy a color from its swatch or a list as plain text.
 - **Shortcuts** · Click to open a site. Right-click a shortcut or focus it and press **F2** to edit it. You can also use **Add → Manage Shortcuts**.
 - **Organization** · Drag shortcuts, search engines, tasks and notes into order. Hide search engines in Settings. Press `/` when the page has focus to search.
 - **Updates** · New Tab checks GitHub daily while in use. You can also select **Check for Updates** in Settings. A notice links to the latest stable release. Install updates manually using the instructions above.

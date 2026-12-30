@@ -21,16 +21,35 @@ function appearance(){
  panel(t('Appearance','Ulkoasu'),'<div id="looks"><div id="themes">'+themes.map(key=>
   '<button data-theme="'+key+'" aria-pressed="'+(prefs.theme===key)+'"><canvas width="480" height="210"></canvas><span>'+t(key,options.theme[key])+svg('check',13)+'</span></button>').join('')+
   '</div><label class="row">'+t('Wallpaper Motion','Taustan liike')+'<input type="checkbox" id="motion" '+(prefs.motion!==false?'checked':'')+'></label>'+
-  '<label class="row">'+t('UI Scale','Käyttöliittymän koko')+'<select id="uiScale">'+uiScales.map(v=>'<option value="'+v+'" '+(v===(prefs.scale??100)?'selected':'')+'>'+v+'%</option>').join('')+'</select></label>'+
+  '<label class="row" data-tip="'+t('Sharper backgrounds and smoother weather use more memory and power.','Tarkemmat taustat ja sulavammat säätehosteet käyttävät enemmän muistia ja virtaa.')+'">'+t('High Quality Effects','Laadukkaat tehosteet')+'<input type="checkbox" id="highQuality" '+(prefs.highQuality?'checked':'')+'></label>'+
+  '<label class="scaleControl"><span>'+t('UI Scale','Käyttöliittymän koko')+'<output for="uiScale" id="scaleValue"></output></span><input id="uiScale" type="range" min="80" max="150" step="1" value="'+(prefs.scale??100)+'"></label>'+
   '<h3>'+t('Dashboard Order','Osioiden järjestys')+'</h3><div id="order"></div><button id="done" class="gold">'+t('Save','Tallenna')+'</button></div>');
- $('#uiScale').onchange=e=>{prefs.scale=Number(e.target.value);save('prefs',prefs);applyScale()};
+ const slider=$('#uiScale'),dialog=$('#modal');
+ function showScale(){
+  $('#scaleValue').textContent=slider.value+'%';
+  slider.setAttribute('aria-valuetext',slider.value+'%');
+  slider.style.setProperty('--fill',(slider.valueAsNumber-80)/70*100+'%');
+ }
+ showScale();
+ // Keep the track still under the pointer while the dashboard scales.
+ slider.onpointerdown=e=>{
+  dialog.style.setProperty('--panelZoom',uiScale());
+  slider.setPointerCapture(e.pointerId);
+ };
+ slider.onlostpointercapture=()=>dialog.style.removeProperty('--panelZoom');
+ slider.oninput=()=>{
+  prefs.scale=slider.valueAsNumber;showScale();applyScale();save('prefs',prefs);
+ };
  $('#done').onclick=closePanel;
- $('#motion').onchange=e=>{prefs.motion=e.target.checked;save('prefs',prefs);wallpaper(activeSky)};
+ for(const key of ['motion','highQuality']){
+  $('#'+key).onchange=e=>{prefs[key]=e.target.checked;save('prefs',prefs);wallpaper(activeSky)};
+ }
  // A clear evening makes the palettes easy to compare even in heavy rain.
  const state=lighting(null,'',17*60+32);
  for(const button of document.querySelectorAll('[data-theme]')){
   const key=button.dataset.theme,c=button.querySelector('canvas');
-  if(key==='City'){
+  if(key==='Aurora')drawAurora(lighting(null,'',1380),c);
+  else if(key==='City'){
    const ctx=c.getContext('2d');ctx.scale(c.width/360,c.height/175);drawTampere(ctx,state,138);
   }else if(key!=='Black')landscape(key,state,c);
   button.onclick=()=>{

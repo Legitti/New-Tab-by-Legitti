@@ -87,7 +87,18 @@ $('#search').onsubmit=e=>{
  if(q)location.assign(url(q)||engines[prefs.engine][1]+encodeURIComponent(q));
 };
 document.addEventListener('contextmenu',e=>e.preventDefault(),true);
-setInterval(()=>{if(!document.hidden&&(prefs.seconds||Number($('#minutes').textContent)!==new Date().getMinutes()))tick()},1000);
+let clockTimer,weatherTimer;
+function scheduleClock(){
+ clearTimeout(clockTimer);
+ if(document.hidden)return;
+ const period=prefs.seconds&&prefs.showClock!==false?1000:60000;
+ clockTimer=setTimeout(()=>{
+  const now=new Date();
+  if(period===60000||Number($('#minutes').textContent)!==now.getMinutes())tick();
+  else $('#seconds').textContent=pad(now.getSeconds());
+  scheduleClock();
+ },period-Date.now()%period+5);
+}
 let quoteDay=-1,quoteIndex=-1;
 function randomQuote(){
  const last=read('lastQuote',-1);
@@ -135,7 +146,12 @@ function panel(title,html){
  if(!reduced.matches)$('#content').animate([{opacity:0,translate:'0 6px'},{opacity:1,translate:'0 0'}],160);
 }
 const closePanel=()=>$('#modal').close();
-$('#modal').addEventListener('close',()=>document.body.append($('#toast')));
+$('#modal').addEventListener('close',()=>{
+ if($('#modal').open)return;
+ document.body.append($('#toast'));
+ $('#content').querySelectorAll('canvas').forEach(releaseCanvas);
+ $('#content').replaceChildren();$('#modal h2').replaceChildren();
+});
 $('#close').onclick=closePanel;
 $('#modal').onclick=e=>{if(e.target===$('#modal')&&!$('#noteForm')){
  const r=e.target.getBoundingClientRect();
@@ -315,7 +331,7 @@ function validateBackup(data){
  }
  if('settings' in data){
   const {name,city,weather,shortcuts,quote,unit,engine,theme:originalTheme,hiddenEngines=[],clock,motion=true,seconds=false,lang='en',source='auto'}=data.settings;
-  const theme=originalTheme==='BlackFX'?'Black':originalTheme;
+  const theme=migrateTheme(originalTheme);
   if(!Array.isArray(hiddenEngines)||hiddenEngines.includes(engine)||hiddenEngines.some(k=>typeof k!=='string'||!Object.hasOwn(engines,k)))throw Error();
   const {latitude,longitude,name:cityName}=city||{};
   if(typeof name!=='string'||name.length>28||(city!==null&&(typeof cityName!=='string'||!cityName.trim()||cityName.length>256||
@@ -331,9 +347,11 @@ function validateBackup(data){
    visibility[key]=data.settings[key]??true;
    if(typeof visibility[key]!=='boolean')throw Error();
   }
+  const highQuality=data.settings.highQuality??false;
+  if(typeof highQuality!=='boolean')throw Error();
   const scale=data.settings.scale??100;
-  if(!uiScales.includes(scale))throw Error();
-  clean.settings={scale,...visibility,inlineNotes:data.settings.inlineNotes===true,weatherInfo,cities:savedCities(data.settings),sections:sectionOrder(data.settings.sections??[]),hiddenEngines:[...new Set(hiddenEngines)],engineOrder:orderedEngines(data.settings.engineOrder??[]),name,motion,seconds,lang,source,city:city===null?null:{name:cityName,latitude,longitude},weather,shortcuts,quote,unit,engine,theme,clock};
+  if(!Number.isInteger(scale)||scale<80||scale>150)throw Error();
+  clean.settings={highQuality,scale,...visibility,inlineNotes:data.settings.inlineNotes===true,weatherInfo,cities:savedCities(data.settings),sections:sectionOrder(data.settings.sections??[]),hiddenEngines:[...new Set(hiddenEngines)],engineOrder:orderedEngines(data.settings.engineOrder??[]),name,motion,seconds,lang,source,city:city===null?null:{name:cityName,latitude,longitude},weather,shortcuts,quote,unit,engine,theme,clock};
  }
  if('links' in data){
   if(!Array.isArray(data.links)||data.links.length>2000)throw Error();
@@ -356,7 +374,7 @@ function validateBackup(data){
     copy.done=!!item.done;
    }else{
     if(typeof (item.title??'')!=='string')throw Error();
-    copy.title=item.title||'';
+    copy.title=item.title||'';copy.collapsed=item.collapsed===true;
     if(item.position){
      const {x,y}=item.position;
      if(![x,y].every(v=>Number.isFinite(v)&&v>=0&&v<=1))throw Error();
@@ -454,17 +472,22 @@ function condition(code,day){
  return ['Unknown','unknown'];
 }
 function temp(t){if(!Number.isFinite(t))return '—';return Math.round(prefs.unit==='°F'?t*1.8+32:t)+'°'}
-const uiScales=[80,90,100,110,120,125,135,150];
+function migrateTheme(theme){
+ return theme==='Graphite'?'Aurora':theme==='BlackFX'?'Black':theme;
+}
 function uiScale(){return (prefs.scale??100)/100}
 function applyScale(){
  document.documentElement.style.setProperty('--ui',uiScale());
  fit();
 }
+let deferredRender=false;
 function render(){
+ if(document.hidden){deferredRender=true;return}
+ deferredRender=false;
  applyScale();
- if(prefs.theme==='BlackFX'){prefs.theme='Black';save('prefs',prefs)}
+ if(prefs.theme!==migrateTheme(prefs.theme)){prefs.theme=migrateTheme(prefs.theme);save('prefs',prefs)}
  if(!$('#engines').hidden)engineList($('#engines'));
- layout();localize();tick();count();shortcuts();drawPins();showNews();
+ layout();localize();tick();scheduleClock();count();shortcuts();drawPins();showNews();
 
  $('#engine').innerHTML=svg(engines[prefs.engine][0],23)+svg('chevron-down',10);
  $('#engine').dataset.tip=prefs.engine+t(' · Change Search Engine',' · Vaihda hakukone');
@@ -487,8 +510,19 @@ window.addEventListener('storage',e=>{
  if(e.key==='links'){links=read('links',[]);shortcuts()}
  if(e.key==='prefs'){prefs=read('prefs',defaults);render()}
 });
-document.addEventListener('visibilitychange',()=>{if(!document.hidden){tick();weather()}});
-setInterval(()=>{if(!document.hidden){tick();weather()}},30000);
+function scheduleWeather(){
+ clearTimeout(weatherTimer);
+ if(!document.hidden)weatherTimer=setTimeout(()=>{
+  if(prefs.weather&&prefs.city)weather();
+  else if(prefs.theme!=='Black')wallpaper(null);
+  scheduleWeather();
+ },30000);
+}
+document.addEventListener('visibilitychange',()=>{
+ scheduleClock();scheduleWeather();
+ if(!document.hidden){if(deferredRender)render();else{tick();weather()}}
+});
+scheduleWeather();
 
 // Chromium can select text inside form controls even with user-select disabled.
 document.addEventListener('selectionchange',()=>{

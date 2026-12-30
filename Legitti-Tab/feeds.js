@@ -87,11 +87,16 @@ function stories(){
  return [...all.values()];
 }
 function showNews(refresh=true){
+ scheduleFeeds();
  const box=$('#ticker');clearInterval(tickerTimer);
+ if(document.hidden)return;
  box.hidden=true;
  const sources=dashboardFeeds();
  if(!read('rotateNews',false)||!sources.length)return;
- if(refresh)Promise.allSettled(sources.map(u=>getFeed(u))).then(()=>showNews(false));
+ if(refresh){
+  const options=newsPrefs(),pending=sources.filter(u=>due(u,options));
+  if(pending.length)Promise.allSettled(pending.map(u=>getFeed(u))).then(()=>showNews(false));
+ }
  const items=stories();
  if(!items.length)return;
  box.hidden=false;
@@ -137,8 +142,16 @@ function refreshDue(){
  if(reader&&options[reader.dataset.address]&&due(reader.dataset.address,options))reader.refresh();
  if(read('rotateNews',false)&&dashboardFeeds(options).some(u=>due(u,options)))showNews();
 }
-setInterval(refreshDue,30000);
-document.addEventListener('visibilitychange',refreshDue);
+let feedTimer;
+function scheduleFeeds(){
+ clearInterval(feedTimer);
+ if(!document.hidden&&subscriptions().length)feedTimer=setInterval(refreshDue,30000);
+}
+document.addEventListener('visibilitychange',()=>{
+ scheduleFeeds();
+ if(document.hidden)clearInterval(tickerTimer);
+ else{showNews(false);refreshDue()}
+});
 window.addEventListener('storage',e=>{
  if(['rss','rotateNews','newsPrefs'].includes(e.key))showNews();
  if(e.key?.startsWith('feed:')||e.key?.startsWith('feedName:'))showNews(false);

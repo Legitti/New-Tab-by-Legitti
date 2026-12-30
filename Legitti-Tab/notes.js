@@ -221,6 +221,20 @@ function drawPins(){
   const card=document.createElement('article');
   card.innerHTML='<div>'+rowButton('thumbtack',t('Unpin','Irrota'))+'<button class="pinTitle">'+esc(n.title||t('Note','Muistiinpano'))+'</button>'+rowButton('pen',t('Edit Here','Muokkaa tässä'))+rowButton('copy',t('Copy','Kopioi'))+'</div><p>'+noteMarkup(n.text)+'</p>';
   const [unpin,edit,inline,copy]=card.querySelectorAll('button');
+  const fold=document.createElement('button');
+  fold.className='foldPin';fold.innerHTML=svg('chevron-down',13);
+  function setFolded(collapsed){
+   card.classList.toggle('folded',collapsed);
+   fold.setAttribute('aria-expanded',String(!collapsed));
+   fold.dataset.tip=collapsed?t('Expand Note','Laajenna muistiinpano'):t('Collapse Note','Pienennä muistiinpano');
+   fold.setAttribute('aria-label',fold.dataset.tip);
+  }
+  fold.onclick=()=>{
+   const items=read('notes',[]),item=items.find(v=>v.id===n.id);
+   if(!item)return;
+   item.collapsed=!item.collapsed;save('notes',items);setFolded(item.collapsed);
+  };
+  copy.after(fold);setFolded(!!n.collapsed);
   unpin.onclick=()=>togglePin(n.id);edit.onclick=()=>compose(n);inline.onclick=()=>editPin(card,n);copy.onclick=()=>copyText(noteClipboard(n.text));
   const corner=document.createElement('span');
   corner.className='pinResize';corner.dataset.tip=t('Drag to resize','Muuta kokoa vetämällä');
@@ -232,7 +246,7 @@ function drawPins(){
 }
 function editPin(card,note){
  card.onpointerdown=card.ondblclick=card.onkeydown=null;
- card.classList.add('editingPin');
+ card.classList.remove('folded');card.classList.add('editingPin');
  card.innerHTML='<div><input maxlength="160" class="inlineTitle" aria-label="'+t('Title','Otsikko')+'" placeholder="'+t('Title','Otsikko')+'">'+rowButton('list-check',t('List','Lista'))+rowButton('check',t('Done','Valmis'))+'</div><textarea aria-label="'+t('Note','Muistiinpano')+'"></textarea>';
  const title=card.querySelector('input'),body=card.querySelector('textarea');
  title.value=note.title||'';body.value=noteBullets(note.text);
@@ -279,10 +293,13 @@ function movePin(card,note){
  if(note.position)place(note.position);
  function update(box,dx,dy,resizing){
   const width=Math.min(Math.max(200,box.width+(resizing?dx:0)),innerWidth-(resizing?box.left:0));
-  const height=Math.min(Math.max(96,box.height+(resizing?dy:0)),innerHeight-(resizing?box.top:0));
+  const height=card.classList.contains('folded')?box.height:Math.min(Math.max(96,box.height+(resizing?dy:0)),innerHeight-(resizing?box.top:0));
   const x=clamp((box.left+(resizing?0:dx))/Math.max(1,innerWidth-width));
   const y=clamp((box.top+(resizing?0:dy))/Math.max(1,innerHeight-height));
   const position={x,y,width:Math.round(width/uiScale()),height:Math.round(height/uiScale())};
+  if(card.classList.contains('folded')){
+   position.height=note.position?.height??180;
+  }
   place(position);return position;
  }
  card.onpointerdown=e=>{

@@ -112,7 +112,7 @@ function drawTampere(ctx,state,horizon){
 }
 
 function cityscape(state){
- const layer=document.querySelector('#skyLight'),d=Math.min(devicePixelRatio,2);
+ const layer=document.querySelector('#skyLight'),d=skyResolution();
  layer.width=innerWidth*d;layer.height=innerHeight*d;
  const ctx=layer.getContext('2d');
  const sx=layer.width/360,sy=Math.min(layer.height/171,Math.max(sx,layer.height/265));

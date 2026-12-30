@@ -197,7 +197,7 @@ dialog :is(input:not([type=checkbox]),textarea,select){border-color:var(--line);
 #search button:focus-visible{box-shadow:0 0 0 2px #fff}
 .shortcut a:focus-visible{outline:0}
 .brand img{width:34px}
-time b{animation:pulse 2s ease-in-out infinite}
+time b{animation:pulse 2s steps(12) infinite}
 @keyframes pulse{50%{opacity:.42}}
 .detailed time{font-size:clamp(54px,min(14vh,10vw),148px)}
 time span{min-width:1.26em;text-align:center}
@@ -531,16 +531,16 @@ body:has(dialog[open] #looks) #stickies{position:static;width:100%;flex-directio
 #dashboard,body>header,#placedPins,#modal,#updateAlert,body>#toast{zoom:var(--ui)}
 #dashboard{min-height:calc(100dvh / var(--ui))}
 #modal{max-height:calc(92dvh / var(--ui));max-width:calc(96vw / var(--ui))}
-#modal:has(#looks){max-height:calc(94dvh / var(--ui))}
+#modal:has(#looks){max-height:calc(94dvh / var(--panelZoom,var(--ui)))}
 body:has(dialog[open] #looks) #dashboard{width:calc(100% - 445px)}
-@media(max-width:660px){#modal:has(#looks){max-height:calc(68dvh / var(--ui))}}
+@media(max-width:660px){#modal:has(#looks){max-height:calc(68dvh / var(--panelZoom,var(--ui)))}}
 #dashboard main{max-width:96%}
 #order .sectionDrag{display:flex;align-items:center;gap:12px;padding:12px 10px;flex:1;cursor:grab;touch-action:none;border-radius:12px}
 .sectionDrag svg{color:var(--a)}
 .sectionDrag:hover{background:#f9b42010}
 .moving .sectionDrag{cursor:grabbing}
 #feedOptions{margin:12px 0}
-#feedInterval,#looks #uiScale{width:108px;padding:8px 12px;border-radius:12px;border:1px solid #f9b42088;background:#080808;font-size:14px}
+#feedInterval{width:108px;padding:8px 12px;border-radius:12px;border:1px solid #f9b42088;background:#080808;font-size:14px}
 
 .sunRow{gap:10px;justify-content:space-between;line-height:18px}
 .solar,#previewHour{white-space:nowrap;flex:none}
@@ -594,3 +594,17 @@ body>#tooltip{zoom:var(--ui);inset:auto;margin:0}
 .shortcutField button{position:absolute;right:4px;padding:10px;color:var(--dim)}
 .shortcutField button:hover{color:var(--a)}
 .shortcutField input:placeholder-shown+button,.shortcutField input:has(+button):not([placeholder]):invalid+button{visibility:hidden}
+
+#modal:has(#looks){zoom:var(--panelZoom,var(--ui))}
+#looks .scaleControl{font-size:14px;cursor:pointer;gap:4px}
+.scaleControl span{display:flex;align-items:center;justify-content:space-between}
+#scaleValue{color:var(--a);font-weight:700;font-variant-numeric:tabular-nums}
+#looks #uiScale{appearance:none;display:block;background:transparent;padding:0;border:none;box-shadow:none;height:24px;cursor:pointer;margin:0;accent-color:var(--a)}
+#uiScale::-webkit-slider-runnable-track{height:5px;border-radius:6px;background:linear-gradient(to right,var(--a) var(--fill),#373737 var(--fill))}
+#uiScale::-webkit-slider-thumb{appearance:none;margin-top:-6px;width:17px;height:17px;border-radius:50%;background:var(--a);box-shadow:0 0 0 3px #000,0 0 0 4px #f9b42065}
+#looks #uiScale:focus-visible{outline:1px solid var(--a)}
+:is(#stickies,#placedPins) article.folded{height:auto!important;min-height:0;align-self:flex-start;padding-block:6px}
+.folded :is(.pinResize,p){display:none}
+.foldPin svg{transform:rotate(180deg);transition:transform .18s ease-out}
+.folded .foldPin svg{transform:none}
+@media(min-width:1390px){#stickies article.folded{align-self:stretch}.inlineNotes #stickies article.folded{align-self:flex-start}}

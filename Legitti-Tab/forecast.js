@@ -186,7 +186,7 @@ async function weather(force=false){
   else wallpaper(selectedHour?activeSky:old);
   return;
  }
- if(loading===id)return;
+ if(loading===id){if(!lastPaint)wallpaper(activeSky);return}
  loading=id;const token=++seq;lastChart=null;
  if(!old)wallpaper(null);
  showWeather(old,old?'':t('Checking weather…','Haetaan säätä…'));
@@ -207,7 +207,9 @@ async function weather(force=false){
    try{await addFMI(data,latitude,longitude)}catch{data.fallback=true}
   }
   if(token!==seq)return;
-  showWeather(data);save('forecast',{id,data,saved:Date.now()});
+  const saved=Date.now();
+  showWeather(data);save('forecast',{id,data,saved});
+  lastChart=[saved,id,prefs.lang,prefs.city.name,prefs.unit,prefs.clock].join('|');
   if(force)notify(t('Weather updated','Säätiedot päivitetty'));
  }catch{
   if(token===seq){

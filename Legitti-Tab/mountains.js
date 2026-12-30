@@ -41,11 +41,21 @@ function lighting(data,date,minute){
 }
 
 // Small, tileable fractal noise map. The compositor drifts it behind the ridges.
+// Bound decorative surfaces independently of device pixel density.
+function skyResolution(){
+ const budget=prefs.highQuality?8300000:2100000;
+ return Math.min(prefs.highQuality?Math.max(1.25,devicePixelRatio):devicePixelRatio,
+  prefs.highQuality?2:1.5,Math.sqrt(budget/Math.max(1,innerWidth*innerHeight)));
+}
+function releaseCanvas(el){
+ if(el.width||el.height)el.width=el.height=0;
+}
 let texture;
 function clouds(state,gray){
  const layer=document.querySelector('#clouds');
  layer.hidden=state.cover<.06;
- if(layer.hidden)return;
+ if(layer.hidden){releaseCanvas(layer);return}
+ if(!layer.width){layer.width=1024;layer.height=192}
  if(!texture){
   let seed=8147;
   const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
@@ -69,31 +79,44 @@ function clouds(state,gray){
   const y=k/texture.length,v=texture[k];
   const density=clamp((v-.7+state.cover*.42)*4.7);
   const b=(.26+.74*state.light)*(32+118*clamp((.76-v)*2.5)+y*45);
-  img.data.set([b*(cool ? .91:1),b*(cool ? .96:.83),b*(cool?1:.63),density*clamp((1-y)*6)*180],k*4);
+  const offset=k*4;
+  img.data[offset]=b*(cool ? .91:1);
+  img.data[offset+1]=b*(cool ? .96:.83);
+  img.data[offset+2]=b*(cool?1:.63);
+  img.data[offset+3]=density*clamp((1-y)*6)*180;
  }
  c.putImageData(img,0,0);c.putImageData(img,512,0);
- layer.style.animationDuration=(1800/(5+state.wind))+'s';
+ const duration=1800/(5+state.wind);
+ layer.style.animationDuration=duration+'s';
+ layer.style.animationTimingFunction=prefs.highQuality?'linear':'steps('+Math.ceil(Math.min(innerWidth,duration*12))+')';
  layer.style.animationDirection=state.direction<180?'reverse':'normal';
 }
 
-let frame,activeSky,lastPaint;
+let frame,fxTimer,activeSky,lastPaint;
+function stopEffects(){cancelAnimationFrame(frame);clearTimeout(fxTimer)}
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 function atmosphere(state,animated){
- cancelAnimationFrame(frame);
+ stopEffects();
  const canvas=document.querySelector('#weatherFX');
  canvas.hidden=!state||(!state.wet&&!state.fog);
- if(canvas.hidden||document.hidden)return;
- const w=canvas.width=innerWidth,h=canvas.height=innerHeight,c=canvas.getContext('2d');
+ if(canvas.hidden||document.hidden){releaseCanvas(canvas);return}
+ const w=innerWidth,h=innerHeight,c=canvas.getContext('2d');
+ const high=prefs.highQuality;
+ const scale=Math.min(high?Math.max(1,devicePixelRatio):1,Math.sqrt((high?4200000:1050000)/Math.max(1,w*h)));
+ canvas.width=Math.ceil(w*scale);canvas.height=Math.ceil(h*scale);
+ c.scale(scale,scale);
  const snow=state.kind==='snow',storm=state.kind==='storm';
  const drift=-Math.sin(state.direction*Math.PI/180)*state.wind;
  const density=storm?3:state.intensity;
- const particles=Array.from({length:Math.min(900,Math.ceil(w*h*density/(snow?6800:5200)))},()=>({
+ const particles=Array.from({length:Math.min(high?900:420,Math.ceil(w*h*density/(snow?6800:5200)))},()=>({
   x:Math.random()*w,y:Math.random()*h,z:.28+Math.random()*.72,offset:Math.random()*6.28
  }));
  let last=0;
  function draw(t){
-  if(animated)frame=requestAnimationFrame(draw);
-  if(last&&t-last<31)return;
+  if(animated){
+   if(high)frame=requestAnimationFrame(draw);
+   else fxTimer=setTimeout(()=>{frame=requestAnimationFrame(draw)},state.fog?68:32);
+  }
   const dt=Math.min(.06,(t-last)/1000);last=t;
   c.clearRect(0,0,w,h);
   if(state.fog){
@@ -129,9 +152,10 @@ function atmosphere(state,animated){
 }
 function wallpaper(data){
  activeSky=data;
+ if(document.hidden)return;
  const theme=prefs.theme,animated=prefs.motion!==false&&!reduced.matches;
  const state=skyState(data);
- const key=JSON.stringify([theme,innerWidth,innerHeight,animated,state.phase,state.day,state.kind,state.intensity,state.cover,state.wind,state.direction,Math.round(state.arc*300),Math.round(state.warmth*30)]);
+ const key=JSON.stringify([theme,innerWidth,innerHeight,devicePixelRatio,!!prefs.highQuality,animated,state.phase,state.day,state.kind,state.intensity,state.cover,state.wind,state.direction,Math.round(state.arc*300),Math.round(state.warmth*30)]);
  if(lastPaint===key)return;
  lastPaint=key;
  document.body.classList.toggle('still',!animated);
@@ -140,14 +164,33 @@ function wallpaper(data){
  document.querySelector('#clouds').hidden=black;
  document.querySelector('#landscape').classList.toggle('city',theme==='City');
  document.querySelector('#mountains').hidden=black||theme==='City';
- if(theme==='City')cityscape(state);
+ if(theme==='Aurora')drawAurora(state);
+ else if(theme==='City')cityscape(state);
  else if(!black)landscape(theme,state);
+ const sky=$('#skyLight'),shore=$('#mountains');
+ if(black){
+  releaseCanvas(sky);releaseCanvas($('#clouds'));texture=null;
+ }else if(!shore.hidden&&$('#clouds').hidden){
+  // Without a moving layer between them the sky and foreground can share a bitmap.
+  const ctx=sky.getContext('2d');ctx.resetTransform();ctx.drawImage(shore,0,0);
+  shore.hidden=true;
+ }
+ if(shore.hidden)releaseCanvas(shore);
  atmosphere(black&&!animated?null:state,animated);
 }
 reduced.addEventListener('change',()=>wallpaper(activeSky));
+let releaseTimer;
 document.addEventListener('visibilitychange',()=>{
- if(document.hidden)cancelAnimationFrame(frame);
- else{lastPaint=null;wallpaper(activeSky)}
+ clearTimeout(releaseTimer);
+ if(document.hidden){
+  stopEffects();lastPaint=null;
+  // Retain a frame briefly for quick tab switches.
+  releaseTimer=setTimeout(()=>{
+   if(!document.hidden)return;
+   document.querySelectorAll('#landscape canvas').forEach(releaseCanvas);
+   texture=null;
+  },10000);
+ }
 });
 
 function landscape(theme,state,preview){
@@ -155,11 +198,11 @@ function landscape(theme,state,preview){
  const {light,day,arc,cover,warmth,phase,wet,fog}=state;
  let seed=76241;
  const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
- const w=preview?preview.width:innerWidth,h=preview?preview.height:innerHeight,d=preview?1:Math.min(devicePixelRatio,2);
+ const w=preview?preview.width:innerWidth,h=preview?preview.height:innerHeight,d=preview?1:skyResolution();
  let c=skyCanvas.getContext('2d');
  skyCanvas.width=w*d;skyCanvas.height=h*d;c.scale(d,d);
- const gray=theme==='Graphite',cold=wet||fog,muted=gray||cold||cover>.8;
- const gold=gray?'201,209,221':cold?'172,191,212':warmth>.32?'255,138,50':'249,180,32';
+ const cold=wet||fog,muted=cold||cover>.8;
+ const gold=cold?'172,191,212':warmth>.32?'255,138,50':'249,180,32';
  const sky=c.createLinearGradient(0,0,0,h);
  const mix=(a,b,p)=>a.map((v,i)=>Math.round(v+(b[i]-v)*p));
  const night=[[1,2,6],[9,12,23],[30,35,53],[88,68,42]];
@@ -169,7 +212,6 @@ function landscape(theme,state,preview){
  night.forEach((v,i)=>{
   let rgb=mix(mix(v,daylight[i],light),twilight[i],warmth);
   rgb=mix(rgb,weather[i].map(n=>n*(.48+.52*light)),cold ? .92:cover*.58);
-  if(gray)rgb=rgb.map((_,j)=>rgb[1]*[.95,.98,1.04][j]);
   sky.addColorStop([0,.27,.5,.65][i],'rgb('+rgb+')');
  });
  c.fillStyle=sky;c.fillRect(0,0,w,h);
@@ -200,15 +242,15 @@ function landscape(theme,state,preview){
   c.translate(mx,my);c.rotate(-.64);
   if(day){
    const disc=c.createLinearGradient(0,-m,0,m);
-   disc.addColorStop(0,gray?'#fff':'#fff6cf');disc.addColorStop(1,gray?'#aaa':warmth>.5?'#ff8b24':'#f9b420');
+   disc.addColorStop(0,'#fff6cf');disc.addColorStop(1,warmth>.5?'#ff8b24':'#f9b420');
    c.fillStyle=disc;
   }else{
-   c.fillStyle=gray?'#eee':'#ffce67';c.beginPath();c.arc(0,0,m,0,Math.PI*2);
+   c.fillStyle='#ffce67';c.beginPath();c.arc(0,0,m,0,Math.PI*2);
    c.arc(m*.42,-m*.08,m*.94,0,Math.PI*2);c.clip('evenodd');
   }
   c.beginPath();c.arc(0,0,Math.max(1,m-.65),0,7);c.fill();c.restore();
  }
- if(!preview)clouds(state,gray);
+ if(!preview)clouds(state,false);
  c=canvas.getContext('2d');canvas.width=w*d;canvas.height=h*d;c.scale(d,d);
  function tree(x,y,s){
   c.beginPath();c.moveTo(x,y-s);
@@ -251,5 +293,5 @@ function landscape(theme,state,preview){
  });
  const fade=c.createLinearGradient(0,h*.68,0,h);fade.addColorStop(0,'#0000');fade.addColorStop(1,'black');
  c.fillStyle=fade;c.fillRect(0,0,w,h);
- if(preview)preview.getContext('2d').drawImage(canvas,0,0);
+ if(preview){preview.getContext('2d').drawImage(canvas,0,0);releaseCanvas(canvas)}
 }
