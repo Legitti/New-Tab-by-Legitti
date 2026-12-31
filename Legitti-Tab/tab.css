@@ -115,7 +115,6 @@ main{grid-template-columns:minmax(0,1fr)}
 .taskEntry{display:flex;align-items:center;gap:12px}
 
 
-#noteText{font:inherit;font-size:14px;line-height:1.55;background:#101010;border:1px solid #584524;border-radius:14px;padding:12px;width:100%;margin-top:6px;resize:vertical;max-height:28vh}
 
 
 
@@ -171,7 +170,6 @@ dialog{overflow:auto;overscroll-behavior:contain}
 }
 .weatherCredit{text-align:center;font-size:12px;margin:14px 0 0}
 #noteForm{display:block}
-#noteForm .row{gap:8px}
 #noteForm button{font-size:14px;gap:7px}
 #pasteNote svg,#noteStatus button,.noteActions b{color:var(--a)}
 #noteStatus{color:var(--dim);font-size:13px;line-height:1.55}
@@ -263,7 +261,6 @@ dialog:has(#savedNotes),dialog:has(#noteForm),dialog:has(#list),dialog:has(#feed
 .noteActions{gap:2px}
 .noteActions b{font-size:15px}
 .noteBody{max-height:14em;line-height:1.6}
-#noteText{max-height:42vh;min-height:100px;padding:14px;resize:vertical}
 .noteBody a,.taskCopy a,.noteActions a{text-decoration:underline;text-underline-offset:3px}
 .task{padding:8px 0;gap:5px;margin:4px 0}
 .taskCopy{font-size:14px}
@@ -307,7 +304,6 @@ dialog:has(#savedNotes),dialog:has(#noteForm),dialog:has(#list),dialog:has(#feed
 dialog,#engines{background:#020203e8}
 #preferences details,.noteCard,.task{background:#ffffff08;border-color:#f9b42085}
 .noteActions button.on,:is(#stickies,#placedPins) button:hover,:is(#stickies,#placedPins) button:first-child,#ticker button:first-child,.post small{color:var(--a)}
-#noteText{max-height:max(110px,calc(86dvh - 270px));overflow:auto}
 #results .result{display:grid;gap:6px}
 #results small{line-height:1.55;color:var(--dim)}
 .post+.post,#results button+button{border:0;background-image:linear-gradient(90deg,transparent,#f9b420bc,transparent);background-size:100% 2px;background-repeat:no-repeat}
@@ -337,7 +333,6 @@ main{grid-template-columns:minmax(0,1fr);gap:clamp(12px,2.4vh,30px)}
 header,footer{padding-block:clamp(10px,2vh,24px)}
 @media(max-height:820px){main{padding:0;gap:12px}header,footer{padding-block:8px}}
 @media(max-width:750px){nav button span{display:none}nav,.brand{gap:6px}.brand{font-size:12px}#stickies{max-height:125px}}
-#noteText{padding-bottom:calc(14px + 3lh)}
 /* Dashboard outlines stay crisp over bright skies. */
 #weather,#search,#ticker{border:2px solid #f9b420ce;box-shadow:0 6px 24px #0004}
 #search:focus-within{border-color:var(--a);box-shadow:0 0 0 3px #f9b42030}
@@ -385,10 +380,6 @@ select option{background:#090909;color:#fff}
  select option::checkmark{order:1;margin-left:auto;color:var(--a)}
 }
 @media(max-width:440px),(max-height:740px){dialog:has(#preferences){padding:15px}#preferences summary{padding:11px}#preferences details{margin-top:7px}#feedBar button{font-size:12px}}
-.noteHeading{display:flex;align-items:center;gap:10px}
-.noteHeading #noteTitle{flex:1}
-#listMode{padding:12px;border-radius:14px;border:1px solid var(--line)}
-#listMode[aria-pressed=true]{color:var(--a);background:#f9b4201c}
 #placedPins{position:fixed;inset:0;pointer-events:none;z-index:4}
 #placedPins article{pointer-events:auto;position:absolute;width:min(255px,98vw);max-width:100%;max-height:100%;overflow:auto}
 :is(#stickies,#placedPins) article div{gap:4px}
@@ -435,7 +426,6 @@ footer{padding-bottom:18px}
 #engines .engineOption,#engineList .engineOption:not(:disabled){touch-action:none;cursor:grab}
 .engineRow.moving .engineOption{cursor:grabbing}
 .noteBullet{display:inline-block;background:var(--a);width:.52em;height:.52em;vertical-align:.12em;border-radius:50%;margin-right:.55em}
-#saveState{display:block;text-align:right;font-size:12px;color:var(--a);margin-top:6px}
 @media(max-width:850px){footer{padding-bottom:78px}#quote{max-width:94%}body>header{bottom:12px;right:12px}}
 @media(prefers-reduced-motion:reduce){header nav button:hover{transform:none}header nav button span,header nav button,#settings svg{transition:none!important}}
 #ticker{overscroll-behavior:contain}
@@ -630,3 +620,104 @@ body>#tooltip{zoom:var(--ui);inset:auto;margin:0}
 #deletePin b{display:block;overflow-wrap:anywhere}
 #deletePin .row{justify-content:flex-end;gap:22px}
 #deletePin .gold{width:auto;padding:12px 20px}
+
+/* Dashboard controls */
+#clock time,#clock h1{cursor:pointer}
+#clock h1{width:fit-content;margin-inline:auto}
+#clock :is(time,h1,#clockAlerts button):focus{outline:none;box-shadow:none}
+#clock.tabFocus :is(time,h1,#clockAlerts button):focus-visible{
+ text-decoration:underline 2px #ffffffb3;text-underline-offset:5px;
+}
+#clockAlerts{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:6px 22px;margin:9px auto 13px}
+#clockAlerts button{display:inline-flex;align-items:center;gap:8px;font-size:15px;font-weight:700;font-variant-numeric:tabular-nums}
+#clockAlerts svg{color:var(--a)}
+body.clockOnly #clockAlerts{margin:14px auto 0}
+body.clockOnly #clockAlerts button{font-size:clamp(14px,2.4vh,24px)}
+body.clockOnly #clockAlerts svg{width:1em;height:1em}
+body.clockOnly :is(header,#placedPins,#updateAlert,#tooltip,main>:not(#clock),#clock h1,#date){display:none!important}
+body.clockOnly #clock.clockHidden{opacity:0;visibility:hidden;scale:.97}
+@media(prefers-reduced-motion:no-preference){
+ body.clockOnly #clock{transition:opacity .23s ease-out,scale .28s ease-out,visibility 0s}
+ body.clockOnly #clock.clockHidden{transition-delay:0s,0s,.23s}
+}
+body.clockOnly #clock[hidden]{display:block!important}
+body.clockOnly main{
+ position:absolute;top:var(--clock-y,50%);transform:translateY(calc(-1 * var(--clock-y,50%)));
+ width:100%;margin:0;padding:calc(16px / var(--ui)) 0;
+}
+body.clockOnly #dashboard{position:relative}
+body.clockOnly #dashboard{transform:none!important}
+body.clockOnly time{margin-block:0;cursor:grab;touch-action:none;font-size:min(19vh,13vw,calc(15vw / var(--ui)))}
+body.clockOnly time:active{cursor:grabbing}
+#resetScale{margin:0 auto 10px;color:var(--a);font-size:13px}
+#engines button:hover,#engines .engineOption:hover,#engineList button:hover,.result:hover,select option:hover,select option:focus,select:hover{background:#000!important;color:var(--a)}
+.reminder{border:var(--edge);border-radius:18px;padding:14px 18px;margin-block:12px}
+.reminder h3{display:flex;align-items:center;gap:8px;margin:0 0 10px;color:var(--a)}
+.reminder output{font-size:20px}
+.reminder form,#rename,#foreca{display:flex;align-items:center;gap:10px}
+.reminder input,#foreca input,#rename input,.inlineTitle{min-width:0;flex:1}
+#keyInfo a,#reader a,#reader small,#copyFeed,#reader>button,.readHere{color:var(--a)}
+#feedAddress{display:grid;grid-template-columns:1fr auto;align-items:center}
+#feedAddress small{grid-column:1/-1}
+#modal #feedAddress span,#modal .articleText{user-select:text;-webkit-user-select:text}
+#news .story{grid-template-columns:minmax(0,1fr) auto auto}
+.post small:empty{display:none}
+#feed .sources button{cursor:grab}
+#feed .sources .dropFeed{background:#f9b42035;outline:1px solid var(--a)}
+#reader{display:grid;gap:14px;min-width:0}
+#reader h3{font-size:21px;line-height:1.4;margin:0;overflow-wrap:anywhere}
+#reader .row{flex-wrap:wrap;font-size:13px}
+.articleText{white-space:pre-line;overflow-wrap:anywhere;line-height:1.75;color:#eee;overflow:auto;max-height:46vh;padding-right:6px}
+#reader>button{justify-self:start}
+.checkMode[aria-pressed=true],.pinList[aria-pressed=true]{color:var(--a)}
+.checkLine{display:inline-flex;align-items:baseline;gap:8px;cursor:pointer;max-width:100%;text-align:left}
+.checkLine input{width:16px;height:16px;flex:none;accent-color:var(--a);margin:0;align-self:flex-start;margin-top:2px;cursor:pointer}
+.checkLine input:checked+span{text-decoration:line-through;color:#999}
+dialog label.checkLine{display:inline-flex;gap:8px;margin:0}
+.checkLine span{min-width:0;overflow-wrap:anywhere}
+dialog:has(#reader){width:min(670px,94vw)}
+#reader #loadStory{border:var(--edge);border-radius:14px;padding:12px}
+
+/* Note editor */
+#modal:has(#noteForm){width:580px;padding:clamp(12px,2.4vw,24px)}
+#modal:has(#noteForm) h2{display:flex;align-items:center;gap:11px}
+#content:has(#noteForm){margin-top:16px;container-type:inline-size}
+.notePaper{border:1px solid #f9b42065;border-radius:18px;background:#090909;overflow:hidden;transition:border-color .15s}
+.notePaper:focus-within{border-color:var(--a)}
+#noteForm :is(#noteTitle,#noteText){
+ display:block;width:100%;margin:0;padding:16px 18px;font:inherit;color:white;
+ border:none;outline:none;border-radius:0;background:transparent;box-shadow:none;
+}
+#noteForm #noteTitle{font-weight:700;font-size:18px;padding-bottom:8px;text-overflow:ellipsis}
+#noteForm #noteText{
+ padding-top:6px;padding-bottom:3lh;font-size:15px;line-height:1.65;
+ min-height:76px;max-height:clamp(76px,calc(89dvh / var(--ui) - 276px),52dvh);
+ resize:none;overflow:auto;overscroll-behavior:contain;
+}
+#noteForm :is(input,textarea)::placeholder{color:#969696}
+.noteBar,.noteFooter{display:flex;align-items:center;gap:6px}
+.noteBar{background:#101010;border-top:1px solid #ffffff12;padding:7px}
+#noteForm .noteBar button{
+ flex:0 0 auto;justify-content:center;align-items:center;color:#ddd;
+ padding:0 12px;height:38px;border-radius:11px;font-size:13px;font-weight:700;
+}
+#noteForm #pasteNote{margin-left:auto}
+#noteForm .noteBar button:hover{color:var(--a);background:black}
+#noteForm .noteBar button[aria-pressed=true]{color:var(--a);background:#f9b4201c}
+.noteFooter{margin-top:16px;justify-content:space-between}
+#saveState{color:#bcbcbc;line-height:1.5;font-size:12px}
+#noteForm .gold{padding:12px 24px;color:#070707;font-weight:700}
+#noteForm .chips{max-height:60px;overflow:auto}
+@container (max-width:350px){
+ #noteForm .noteBar button{padding:0 7px;font-size:12px;gap:5px}
+ .noteBar{gap:2px;padding:5px}
+ #noteForm .gold{padding:11px 14px}
+}
+@container (max-width:285px){
+ #noteForm .noteBar button{font-size:0;gap:0;width:38px}
+ #noteForm #noteTitle{font-size:16px}
+}
+#modal:has(#noteForm) .top{gap:4px}
+#modal:has(#noteForm) h2{min-width:0;overflow-wrap:anywhere;font-size:clamp(15px,calc(5.5vw / var(--ui)),21px)}
+#noteForm #noteText{font-variant-emoji:text}
+#saveState{overflow-wrap:anywhere;min-width:0}

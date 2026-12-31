@@ -17,31 +17,28 @@ function migrateNotes(){
   $('#notes').dataset.tip=t('Storage full. Free space and reload to move task notes.','Tallennustila täynnä. Vapauta tilaa ja lataa sivu uudelleen.');
  }
 }
+function taskNotes(items){
+ return [true,false].flatMap(pin=>{
+  const rows=items.filter(item=>!!item.pin===pin);
+  return rows.length?[{id:crypto.randomUUID(),title:t('Checklist','Muistilista'),pin,
+   text:rows.map(item=>(item.done?'☑ ':'☐ ')+item.text).join('\n')}]:[];
+ });
+}
 migrateNotes();
+if(tasks.length&&!tasks.some(task=>task.note)){
+ try{
+  save('notes',[...taskNotes(tasks),...read('notes',[])]);
+  localStorage.removeItem('tasks');tasks=[];drawPins();
+ }catch{notify(t('Free space to migrate tasks','Vapauta tilaa tehtävien siirtoon'),true)}
+}
 
 function reorder(items,a,b){
  const start=items.findIndex(n=>n.id===a),end=items.findIndex(n=>n.id===b);
  if(start<0||end<0)return;
  items.splice(end,0,items.splice(start,1)[0]);
 }
-function notesPanel(showTasks,html,editingId){
- panel(t('Notes','Muistiinpanot'),html);
- const heading=$('#modal h2');
- heading.innerHTML='<span class="notesTabs"><button id="notesTab" aria-pressed="'+!showTasks+'">'+svg('note-sticky',15)+t('Notes','Muistiinpanot')+'</button>'+
-  '<button id="tasksTab" aria-pressed="'+showTasks+'">'+svg('list-check',15)+t('Tasks','Tehtävät')+'<small id="taskCount"></small></button></span>';
- count();
- if(showTasks)$('#notesTab').onclick=()=>{
-  const text=$('#taskText').value;
-  openNotes();
-  $('#tasksTab').onclick=()=>{
-   const index=tasks.findIndex(task=>task.id===editingId);
-   todo(index);$('#taskText').value=text;
-  };
- };
- else $('#tasksTab').onclick=()=>todo();
-}
 function openNotes(){
- notesPanel(false,'<div class="noteTools"><button id="quickPaste">'+svg('paste',16)+t('Paste','Liitä')+'</button><button class="gold" id="compose">'+svg('plus',14)+t('New Note','Uusi muistiinpano')+'</button></div><div class="collection" id="savedNotes"></div>');
+ panel(t('Notes','Muistiinpanot'),'<div class="noteTools"><button id="quickPaste">'+svg('paste',16)+t('Paste','Liitä')+'</button><button class="gold" id="compose">'+svg('plus',14)+t('New Note','Uusi muistiinpano')+'</button></div><div class="collection" id="savedNotes"></div>');
  const list=$('#savedNotes');
  $('#compose').onclick=()=>compose();
  $('#quickPaste').onclick=()=>compose(null,true);
@@ -52,6 +49,7 @@ function openNotes(){
   for(const item of notes){
    const card=document.createElement('article');card.className='noteCard';card.dataset.key=item.id;
    card.innerHTML='<div class="noteActions">'+grab()+'<b>'+linked(item.title||'')+'</b>'+rowButton('thumbtack',item.pin?t('Unpin','Irrota'):t('Pin to Dashboard','Kiinnitä etusivulle'))+rowButton('copy',t('Copy','Kopioi'))+rowButton('pen',t('Edit','Muokkaa'))+rowButton('trash',t('Delete','Poista'))+'</div><div class="noteBody">'+noteMarkup(item.text)+'</div><div class="chips"></div>';
+   bindChecks(card,item);
    const [,pin,copy,edit,remove]=card.querySelectorAll('button');
    pin.classList.toggle('on',!!item.pin);pin.onclick=()=>{togglePin(item.id);refresh()};
    copy.onclick=()=>copyText(noteClipboard(item.text));edit.onclick=()=>compose(item);
@@ -80,17 +78,51 @@ function noteClipboard(text){
  return noteBullets(text).replace(/^([ \t]*)•[ \t]*/gm,'$1-');
 }
 function noteMarkup(text){
- return linked(noteBullets(text)).replace(/^([ \t]*)• /gm,'$1<span class="noteBullet" aria-hidden="true"></span>');
+ return noteBullets(text).split('\n').map((line,i)=>{
+  if(!/^[☐☑] /.test(line))return linked(line).replace(/^([ \t]*)• /,'$1<span class="noteBullet" aria-hidden="true"></span>');
+  const done=line.startsWith('☑');
+  return '<label class="checkLine"><input type="checkbox" data-line="'+i+'" '+(done?'checked':'')+'><span>'+linked(line.slice(2))+'</span></label>';
+ }).join('\n');
+}
+function bindChecks(card,note){
+ card.addEventListener('change',e=>{
+  if(!e.target.matches('[data-line]'))return;
+  const items=read('notes',[]),item=items.find(n=>n.id===note.id);
+  if(!item||item.text!==note.text){drawPins();$('#savedNotes')?.onrefresh();return}
+  const lines=item.text.split('\n'),i=+e.target.dataset.line;
+  lines[i]=(e.target.checked?'☑ ':'☐ ')+lines[i].slice(2);
+  item.text=lines.join('\n');
+  try{save('notes',items);note.text=item.text;if(card.closest('#savedNotes'))drawPins()}
+  catch{e.target.checked=!e.target.checked;notify(t('Storage full','Tallennustila täynnä'),true)}
+ });
 }
 function bindList(input,listButton,finish){
  function line(){
   const start=input.value.slice(0,input.selectionStart).lastIndexOf('\n')+1;
   const end=input.value.indexOf('\n',input.selectionEnd);
   const text=input.value.slice(start,end<0?undefined:end);
-  const prefix=text.match(/^[ \t]*[-•*] /)?.[0];
+  const prefix=text.match(/^[ \t]*[-•*☐☑] /)?.[0];
   return {start,text,prefix};
  }
- const sync=()=>listButton.setAttribute('aria-pressed',String(!!line().prefix));
+ const check=document.createElement('button');
+ check.type='button';check.className='checkMode';
+ check.setAttribute('aria-label',t('Checklist','Muistilista'));
+ check.innerHTML=svg('list-check',15);
+ check.dataset.tip=check.getAttribute('aria-label');
+ listButton.dataset.tip=t('List','Lista');
+ listButton.innerHTML='<svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16"><path d="M1 2h3v3H1zM1 7h3v3H1zM1 12h3v3H1zM6 2.5h9v2H6zM6 7.5h9v2H6zM6 12.5h9v2H6z"/></svg>';
+ if(listButton.id==='listMode'){
+  listButton.append(t('List','Lista'));
+  check.append(t('Checklist','Muistilista'));
+  delete check.dataset.tip;delete listButton.dataset.tip;
+ }
+ listButton.setAttribute('aria-label',t('List','Lista'));
+ listButton.after(check);
+ const sync=()=>{
+  const prefix=line().prefix||'';
+  listButton.setAttribute('aria-pressed',String(/[-•*]/.test(prefix)));
+  check.setAttribute('aria-pressed',String(/[☐☑]/.test(prefix)));
+ };
  input.addEventListener('selectionchange',sync);
  input.addEventListener('input',sync);
  function insert(value,start,end){
@@ -101,17 +133,22 @@ function bindList(input,listButton,finish){
   }
   sync();
  }
- listButton.onclick=()=>{
+ function toggle(mark){
   const {start,prefix}=line(),from=input.selectionStart,to=input.selectionEnd;
-  const lines=input.value.slice(start,to).split('\n');
-  const changed=lines.map(str=>prefix?str.replace(/^([ \t]*)[-•*] /,'$1'):str.replace(/^(?![ \t]*[-•*] )/,'• ')).join('\n');
+  const remove=mark==='☐ '?/[☐☑]/.test(prefix||''):/[-•*]/.test(prefix||'');
+  const next=remove?'':mark;
   if(from===to){
-   insert(prefix?'':'• ',start,start+(prefix?.length||0));
-   const caret=Math.max(start,from+(prefix?-prefix.length:2));
+   insert(next,start,start+(prefix?.length||0));
+   const caret=Math.max(start+next.length,from+next.length-(prefix?.length||0));
    input.setSelectionRange(caret,caret);
-  }else insert(changed,start,to);
+  }else{
+   const end=to-(input.value[to-1]==='\n'?1:0);
+   insert(input.value.slice(start,end).split('\n').map(x=>next+x.replace(/^[ \t]*[-•*☐☑] /,'')).join('\n'),start,end);
+  }
   sync();
- };
+ }
+ listButton.onclick=()=>toggle('• ');
+ check.onclick=()=>toggle('☐ ');
  input.onkeydown=e=>{
   if(e.key!=='Enter'||e.isComposing)return;
   if(e.ctrlKey||e.metaKey){e.preventDefault();e.stopPropagation();finish();return}
@@ -119,14 +156,30 @@ function bindList(input,listButton,finish){
   if(!prefix||e.shiftKey||input.selectionStart<start+prefix.length)return;
   e.preventDefault();
   if(text.trim()===prefix.trim())insert('',start,start+text.length);
-  else insert('\n'+prefix.replace(/[-*]/,'•'),input.selectionStart,input.selectionEnd);
+  else insert('\n'+prefix.replace(/[-*]/,'•').replace('☑','☐'),input.selectionStart,input.selectionEnd);
  };
  sync();
  return sync;
 }
 function compose(item=null,paste=false){
+ if(!$('#toast').querySelector('button'))$('#toast').hidden=true;
  panel(item?t('Edit Note','Muokkaa muistiinpanoa'):t('New Note','Uusi muistiinpano'),
- '<form id="noteForm"><div class="noteHeading"><input id="noteTitle"  maxlength="160" placeholder="'+t('Title (optional)','Otsikko (valinnainen)')+'"><button type="button" id="listMode" aria-pressed="false">'+svg('list-check',15)+t('List','Lista')+'</button></div><textarea id="noteText"  spellcheck="false" rows="7" placeholder="'+t('Type or paste text here…','Kirjoita tai liitä tekstiä…')+'" required></textarea><div class="chips"></div><small id="saveState" role="status"></small><div class="row"><button id="pasteNote" type="button">'+svg('paste',15)+t('Paste','Liitä')+'</button><button type="button" id="cancelNote">'+t('Back','Takaisin')+'</button><button class="gold">'+svg('check',14)+t('Save','Tallenna')+'</button></div></form>');
+ `<form id="noteForm">
+   <div class="notePaper">
+    <input id="noteTitle" maxlength="160" aria-label="${t('Title','Otsikko')}" placeholder="${t('Title (optional)','Otsikko (valinnainen)')}">
+    <textarea id="noteText" aria-label="${t('Note','Muistiinpano')}" spellcheck="false" rows="7" placeholder="${t('Type or paste text here…','Kirjoita tai liitä tekstiä…')}" required></textarea>
+    <div class="noteBar">
+     <button type="button" id="listMode" aria-pressed="false"></button>
+     <button type="button" id="pasteNote">${svg('paste',15)}${t('Paste','Liitä')}</button>
+    </div>
+   </div>
+   <div class="chips"></div>
+   <div class="noteFooter">
+    <small id="saveState" role="status"></small>
+    <button class="gold">${svg('check',14)}${t('Save','Tallenna')}</button>
+   </div>
+  </form>`);
+ $('#modal h2').insertAdjacentHTML('afterbegin',svg('note-sticky',20));
  const input=$('#noteText'),title=$('#noteTitle'),form=$('#noteForm');
  title.value=item?.title||'';input.value=noteBullets(item?.text||'');
  const resize=()=>{
@@ -139,7 +192,6 @@ function compose(item=null,paste=false){
  let width=input.clientWidth;
  const observer=new ResizeObserver(()=>{if(!input.isConnected)return observer.disconnect();if(width!==input.clientWidth){width=input.clientWidth;resize()}});
  observer.observe(input);
- $('#cancelNote').onclick=()=>{if(!input.value.trim()||saveEdit())openNotes()};
  $('#pasteNote').onclick=async()=>{
   input.focus();
   try{
@@ -166,7 +218,7 @@ function compose(item=null,paste=false){
    status.textContent=t('Storage full · Not saved','Tallennustila täynnä · Ei tallennettu');return false;
   }
   item=next;lastText=input.value;lastTitle=title.value;
-  status.textContent=t('Saved','Tallennettu');
+  status.textContent=t('Saved automatically','Tallennettu automaattisesti');
   if(next.pin)drawPins();
   return true;
  }
@@ -177,32 +229,6 @@ function compose(item=null,paste=false){
   openNotes();notify(t('Note saved','Muistiinpano tallennettu'));
  };
  input.focus();input.setSelectionRange(input.value.length,input.value.length);input.scrollTop=input.scrollHeight;sync();if(paste)$('#pasteNote').click();
-}
-function todo(index=-1){
- if(tasks.some(x=>!x.id)){tasks.forEach(x=>x.id??=crypto.randomUUID());save('tasks',tasks)}
- notesPanel(true,'<form id="newTask"><div class="taskEntry"><input id="taskText" required maxlength="500" placeholder="'+t('Add a task…','Lisää tehtävä…')+'" autocomplete="off"><button class="gold" aria-label="'+t('Save','Tallenna')+'">'+svg(index<0?'plus':'check')+'</button></div></form><div class="collection" id="list"></div>',tasks[index]?.id);
- const input=$('#taskText'),list=$('#list'),editing=tasks[index];
- function update(){save('tasks',tasks);count();todo()}
- if(editing)input.value=editing.text;
- $('#newTask').onsubmit=e=>{
-  e.preventDefault();const text=input.value.trim();if(!text)return;
-  const entry=tasks.find(x=>x.id===editing?.id);
-  if(entry)entry.text=text;else tasks.push({text,id:crypto.randomUUID()});
-  update();notify(t('Task saved','Tehtävä tallennettu'));
- };
- if(!tasks.length)list.innerHTML='<p>'+t('Your tasks stay on this device.','Tehtävät säilyvät tällä laitteella.')+'</p>';
- tasks.forEach(({text,id,done,pin},i)=>{
-  const row=document.createElement('div');row.dataset.key=id;row.className='row task'+(done?' done':'');
-  row.innerHTML=grab()+'<input aria-label="'+t('Complete Task','Merkitse tehdyksi')+'" type="checkbox" '+(done?'checked':'')+'><div class="taskCopy"><span>'+linked(text)+'</span></div>'+rowButton('pen',t('Edit','Muokkaa'))+rowButton('thumbtack',pin?t('Unpin','Irrota'):t('Pin','Kiinnitä'))+rowButton('trash',t('Delete','Poista'));
-  const [,edit,pinner,remove]=row.querySelectorAll('button');
-  row.querySelector('input').onchange=()=>{tasks[i].done=!done;update()};
-  edit.onclick=()=>todo(i);pinner.classList.toggle('on',!!pin);
-  pinner.onclick=()=>{const task=tasks.splice(i,1)[0];task.pin=!pin;tasks.splice(pin?tasks.length:0,0,task);update()};
-  remove.onclick=()=>{const removed=tasks.splice(i,1)[0];update();notify(t('Task deleted','Tehtävä poistettu'),false,()=>{tasks.splice(i,0,removed);update()})};
-  list.append(row);
- });
- sortable(list,(a,b)=>{reorder(tasks,a,b);update();notify(t('Task order saved','Järjestys tallennettu'))});
- input.focus();
 }
 $('#notes').onclick=openNotes;
 
@@ -241,6 +267,7 @@ function drawPins(){
  for(const n of pins){
   const card=document.createElement('article');
   card.innerHTML='<div>'+rowButton('thumbtack',t('Unpin','Irrota'))+'<button class="pinTitle">'+esc(n.title||t('Note','Muistiinpano'))+'</button>'+rowButton('pen',t('Edit Here','Muokkaa tässä'))+rowButton('copy',t('Copy','Kopioi'))+'</div><p>'+noteMarkup(n.text)+'</p>';
+  bindChecks(card,n);
   const [unpin,edit,inline,copy]=card.querySelectorAll('button');
   const fold=document.createElement('button');
   fold.className='foldPin';fold.innerHTML=svg('chevron-down',13);
@@ -327,7 +354,7 @@ function movePin(card,note){
   place(position);return position;
  }
  card.onpointerdown=e=>{
-  if(e.button!==0||!e.isPrimary)return;
+  if(e.target.closest('.checkLine')||e.button!==0||!e.isPrimary)return;
   const box=card.getBoundingClientRect(),resizing=!!e.target.closest('.pinResize');
   let next;
   const listen=new AbortController(),opts={signal:listen.signal};
@@ -349,7 +376,7 @@ function movePin(card,note){
   window.addEventListener('pointermove',move,opts);
   for(const name of ['pointerup','pointercancel','blur'])window.addEventListener(name,finish,opts);
  };
- card.ondblclick=e=>{if(!e.target.closest('button,a'))saveAt(null)};
+ card.ondblclick=e=>{if(!e.target.closest('button,a,.checkLine'))saveAt(null)};
  card.onkeydown=e=>{
   if(e.target!==card)return;
   if(e.key==='Home'){e.preventDefault();saveAt(null);return}

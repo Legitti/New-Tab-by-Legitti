@@ -1,6 +1,6 @@
 'use strict';
 const t=(en,fi)=>prefs.lang==='fi'?fi:en;
-const sources={auto:'Open-Meteo',fmi:'FMI',ecmwf:'ECMWF IFS',dwd:'DWD ICON',noaa:'NOAA GFS'};
+const sources={auto:'Open-Meteo',foreca:'Foreca',fmi:'FMI',ecmwf:'ECMWF IFS',dwd:'DWD ICON',noaa:'NOAA GFS'};
 const models={ecmwf:'ecmwf_ifs025',dwd:'icon_seamless',noaa:'gfs_seamless'};
 const brands={
  'threads.net':'threads','threads.com':'threads','thepiratebay.se':'skull-crossbones','thepiratebay.com':'skull-crossbones','steamcommunity.com':'steam','steampowered.com':'steam','youtube.com':'youtube','youtu.be':'youtube','mail.google.com':'envelope','gmail.com':'envelope','drive.google.com':'google-drive','google.com':'google','github.com':'github','reddit.com':'reddit','spotify.com':'spotify','discord.com':'discord','discord.gg':'discord','x.com':'x-twitter','twitter.com':'x-twitter','brave.com':'brave','instagram.com':'instagram','facebook.com':'facebook','fb.com':'facebook','linkedin.com':'linkedin','twitch.tv':'twitch','whatsapp.com':'whatsapp','microsoft.com':'microsoft','pinterest.com':'pinterest','tiktok.com':'tiktok','soundcloud.com':'soundcloud','apple.com':'apple','amazon.com':'amazon','stackoverflow.com':'stack-overflow','dropbox.com':'dropbox','paypal.com':'paypal','mastodon.social':'mastodon','bsky.app':'bluesky','telegram.org':'telegram','t.me':'telegram','slack.com':'slack','thepiratebay.org':'skull-crossbones'
@@ -147,7 +147,7 @@ function edit(i){
  }
  check();input.focus();
 }
-const exampleFeed='https://blog.legitti.com/feeds/posts/default?alt=rss';
+const exampleFeed='https://rss.legitti.com/';
 function xmlDocument(text){
  if(/<!DOCTYPE|<!ENTITY/i.test(text))throw Error();
  const doc=new DOMParser().parseFromString(text,'application/xml');
@@ -180,7 +180,9 @@ function entries(xml,base){
   try{
    const href=url(new URL(raw,base).href);
    const title=node.querySelector('title')?.textContent.trim()||href;
-   return href?{title,href,...entryDates(node)}:null;
+   const body=[...node.children].filter(el=>['encoded','description','summary','content'].includes(el.localName))
+    .map(el=>el.textContent.trim()).sort((a,b)=>b.length-a.length)[0]||'';
+   return href?{title,href,body:body.slice(0,20000),...entryDates(node)}:null;
   }catch{return null}
  }).filter(Boolean);
 }
@@ -214,19 +216,47 @@ function settings(){
  const toggles={weather:t('Weather','Sää'),weatherInfo:t('Show Weather Details','Näytä säätiedot')};
  const field=k=>select('set-'+k,...fields[k],prefs[k]??fields[k][1][0]);
  const toggle=k=>'<label class="row">'+toggles[k]+'<input type="checkbox" id="set-'+k+'" '+((prefs[k]??true)?'checked':'')+'></label>';
- panel(t('Settings','Asetukset'),'<div id="preferences">'+field('lang')+'<label class="row">'+t('Your Name','Nimesi')+'<input id="user" maxlength="28" placeholder="'+t('Optional','Valinnainen')+'" value="'+esc(prefs.name)+'"></label>'+field('clock')+
+ panel(t('Settings','Asetukset'),'<div id="preferences">'+field('lang')+field('clock')+
  '<details><summary>'+svg('magnifying-glass',16)+t('Search Engines','Hakukoneet')+'<small id="activeEngine"></small></summary><p>'+t('Drag to reorder. Use the switches to show or hide engines.','Järjestä vetämällä. Näytä tai piilota hakukoneita kytkimillä.')+'</p><div id="engineList"></div></details>'+
- '<details><summary>'+svg('cloud',16)+t('Weather','Sää')+'</summary>'+toggle('weather')+toggle('weatherInfo')+'<button id="city" class="result on">'+svg('location-dot')+esc(prefs.city?.name||t('Choose Location','Valitse sijainti'))+svg('chevron-down',12)+'</button>'+field('unit')+field('source')+'<p>'+t('Open-Meteo supplies solar times and missing forecast data. FMI is regional.','Open-Meteo täydentää puuttuvat tiedot ja auringon ajat. Ilmantieteenlaitoksen tiedot ovat alueellisia.')+'</p><p class="weatherCredit"><a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> · <a href="https://en.ilmatieteenlaitos.fi/open-data" target="_blank" rel="noopener">'+t('FMI','Ilmantieteenlaitos')+'</a> · GeoNames</p></details>'+
+ '<details><summary>'+svg('cloud',16)+t('Weather','Sää')+'</summary>'+toggle('weather')+toggle('weatherInfo')+'<button id="city" class="result on">'+svg('location-dot')+esc(prefs.city?.name||t('Choose Location','Valitse sijainti'))+svg('chevron-down',12)+'</button>'+field('unit')+field('source')+
+ '<form id="foreca" hidden><input type="password" autocomplete="off" aria-label="Foreca API" required><button class="gold">'+t('Save','Tallenna')+'</button><button type="button" id="forgetKey">'+svg('trash',15)+'</button></form><p id="keyInfo" hidden><a href="https://business.foreca.com/weather-api/free-weather-api" target="_blank" rel="noopener">Foreca API ↗</a> · '+t('Key saved locally only','Avain tallennetaan vain laitteelle')+'</p><p>'+t('Open-Meteo supplies solar times and missing forecast data. FMI is regional.','Open-Meteo täydentää puuttuvat tiedot ja auringon ajat. Ilmantieteenlaitoksen tiedot ovat alueellisia.')+'</p><p class="weatherCredit"><a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> · <a href="https://en.ilmatieteenlaitos.fi/open-data" target="_blank" rel="noopener">'+t('FMI','Ilmantieteenlaitos')+'</a> · GeoNames</p></details>'+
  '<details class="transferBox"><summary>'+svg('upload',16)+t('Backup & Restore','Varmuuskopiointi ja palautus')+'</summary><div class="transferActions"><button id="export">'+svg('upload',14)+t('Export','Vie')+'</button><button id="import">'+svg('download',14)+t('Import','Tuo')+'</button></div><input hidden type="file" id="backupFile" accept=".json,application/json"><p id="backupStatus" role="status"></p></details>'+
  '<div id="appInfo"><a href="https://legitti.com/" target="_blank" rel="noopener" class="brand"><img src="icon.png" alt=""><span>New Tab <b>by Legitti</b><small>v'+installedVersion+'</small></span></a>'+
  '<a class="project" target="_blank" rel="noopener noreferrer" href="https://github.com/Legitti/New-Tab-by-Legitti" aria-label="GitHub" data-tip="GitHub">'+svg('github',20)+'</a></div>'+
  '<div id="updateRow"><button id="checkRelease">'+svg('rotate-right',15)+t('Check for Updates','Tarkista päivitykset')+'</button><span id="releaseState" role="status"></span></div></div><button class="gold" id="done">'+t('Save','Tallenna')+'</button>');
  $('#checkRelease').onclick=()=>checkRelease(true);releaseStatus();
  engineList($('#engineList'));setupTransfer();
- $('#user').oninput=e=>{prefs.name=e.target.value.trim();save('prefs',prefs);tick()};
+ const foreca=$('#foreca'),token=foreca.querySelector('input');
+ function showKey(on){
+  $('#keyInfo').hidden=foreca.hidden=!on;
+  const saved=!!localStorage.getItem('forecaToken');
+  token.placeholder=saved?t('Key saved · Replace','Avain tallennettu · Vaihda'):t('Foreca API key','Foreca API-avain');
+  $('#forgetKey').hidden=!saved;
+  $('#forgetKey').setAttribute('aria-label',t('Remove Key','Poista avain'));
+ }
+ showKey(prefs.source==='foreca');
+ $('#forgetKey').onclick=()=>{
+  localStorage.removeItem('forecaToken');token.value='';showKey(false);
+  $('#set-source').value='auto';choose('source','auto');
+ };
+ foreca.onsubmit=async e=>{
+  e.preventDefault();
+  const key=token.value.trim().replace(/^Bearer +/i,'');
+  if(!key||!await originAccess(forecaOrigin,true).catch(()=>false))return notify(t('Check key and access','Tarkista avain ja käyttöoikeus'),true);
+  localStorage.setItem('forecaToken',key);token.value='';showKey(true);
+  localStorage.removeItem('forecast');seq++;loading='';
+  choose('source','foreca');notify(t('Foreca key saved','Foreca-avain tallennettu'));
+ };
  $('#city').onclick=places;$('#done').onclick=()=>{closePanel();notify(t('Settings saved','Asetukset tallennettu'))};
  document.querySelectorAll('dialog [id^="set-"]').forEach(el=>el.onchange=async()=>{
   const key=el.id.slice(4),value=el.type==='checkbox'?el.checked:el.value;
+  if(key==='source'){
+   showKey(value==='foreca');
+   if(value==='foreca'){
+    if(!localStorage.getItem('forecaToken')){token.focus();return}
+    if(!await originAccess(forecaOrigin,true).catch(()=>false)){el.value=prefs.source;showKey(false);return}
+   }
+  }
   if(key==='source'&&value==='fmi'&&!await originAccess(fmiHost,true).catch(()=>false)){
    el.value=prefs.source||'auto';notify(t('FMI needs permission to load forecasts','Säätietojen haku vaatii luvan'),true);return;
   }
@@ -235,6 +265,8 @@ function settings(){
 }
 function localize(){
  releaseStatus();
+ $('#clock time').setAttribute('aria-label',t('Set Timer or Alarm','Aseta ajastin tai herätys'));
+ $('#clock h1').dataset.tip=t('Edit Name','Muokkaa nimeä');
  document.documentElement.lang=prefs.lang||'en';
  document.title=t('New Tab','Uusi välilehti');
  for(const [id,text] of Object.entries({appearance:t('Appearance','Ulkoasu'),notes:t('Notes','Muistiinpanot'),settings:t('Settings','Asetukset'),close:t('Close','Sulje'),quote:t('Next Quote','Seuraava ajatus'),engine:t('Choose Search Engine','Valitse hakukone'),rss:t('RSS Feeds','RSS-syötteet')})){

@@ -23,13 +23,18 @@ const defaults={lang:'en',source:'auto',seconds:false,name:'',engine:'Brave',the
 let prefs=read('prefs',defaults),tasks=read('tasks',[]),links=read('links',[
  ['YouTube','https://youtube.com','youtube'],['Gmail','https://mail.google.com','envelope'],['GitHub','https://github.com','github'],['Reddit','https://reddit.com','reddit'],['Spotify','https://open.spotify.com','spotify'],['Discord','https://discord.com/app','discord']
 ]);
+// Restore the last layout before the first dashboard render.
+if(read('clockOnly',false)===true){
+ document.body.classList.add('clockOnly');
+ $('#dashboard').style.setProperty('--clock-y',(prefs.clockY??.5)*100+'%');
+}
 const engines={'The Pirate Bay':['skull-crossbones','https://thepiratebay.org/search.php?q='],Brave:['brave','https://search.brave.com/search?q='],Google:['google','https://www.google.com/search?q='],DuckDuckGo:['magnifying-glass','https://duckduckgo.com/?q='],Bing:['microsoft','https://www.bing.com/search?q='],YouTube:['youtube','https://www.youtube.com/results?search_query=']};
 function esc(x){return String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')}
 function url(s){
  if(!s||/\s/.test(s)||(!/^https?:\/\//i.test(s)&&!/^([\w-]+\.)+[\w-]+(:\d+)?([/?#]|$)|^localhost(:\d+)?([/?#]|$)/i.test(s)))return;
  try{const u=new URL(/^https?:\/\//i.test(s)?s:'https://'+s);if(!u.username&&!u.password)return u.href}catch{}
 }
-function choose(key,value){prefs[key]=value;save('prefs',prefs);render()}
+function choose(key,value){prefs[key]=value;save('prefs',prefs);render();if(['clock','lang'].includes(key))updateReminders()}
 function orderedEngines(order=prefs.engineOrder){
  const names=Object.keys(engines);
  return [...new Set([...(Array.isArray(order)?order.filter(k=>names.includes(k)):[]),...names])];
@@ -91,7 +96,7 @@ let clockTimer,weatherTimer;
 function scheduleClock(){
  clearTimeout(clockTimer);
  if(document.hidden)return;
- const period=prefs.seconds&&prefs.showClock!==false?1000:60000;
+ const period=prefs.seconds&&(prefs.showClock!==false||document.body.classList.contains('clockOnly'))?1000:60000;
  clockTimer=setTimeout(()=>{
   const now=new Date();
   if(period===60000||Number($('#minutes').textContent)!==now.getMinutes())tick();
@@ -255,24 +260,26 @@ function shortcuts(){
  '<div class="shortcut"><button id="add" data-tip="'+t('Add or Manage Shortcuts','Lisää tai hallitse pikakuvakkeita')+'"><span>'+svg('plus',20)+'</span>'+t('Add','Lisää')+'</button></div>';
  $('#add').onclick=()=>edit(links.length);
 }
-function count(){
- const pending=tasks.filter(task=>!task.done).length||'';
- for(const badge of document.querySelectorAll('#count,#taskCount'))badge.textContent=pending;
-}
 const transferKey='legitti-new-tab';
 function selectionForm(data,restoring){
  const fields=[];
  if(data.settings)fields.push(['settings',t('Settings','Asetukset'),[data.settings.name,data.settings.city?.name,data.settings.engine].filter(Boolean).join(' · ')]);
  if(data.links)fields.push(['links',t('Shortcuts (','Pikakuvakkeet (')+data.links.length+')',data.links.length?data.links.slice(0,4).map(l=>l[0]).join(', ')+(data.links.length>4?'…':''):t('Empty list','Tyhjä luettelo')]);
- for(const [key,title] of [['notes',t('Notes','Muistiinpanot')],['tasks',t('Tasks','Tehtävät')]]){
+ for(const [key,title] of [['notes',t('Notes','Muistiinpanot')],['tasks',t('Legacy Checklists','Vanhat muistilistat')]]){
   if(data[key])fields.push([key,title+' ('+data[key].length+')',t('Includes order and pins','Sisältää järjestyksen ja kiinnitykset')]);
  }
  if(data.feeds)fields.push(['feeds','RSS ('+data.feeds.list.length+')',data.feeds.list.map(f=>new URL(f.address).hostname).join(', ')]);
  const action=restoring?t('Import','Tuo'):t('Export','Vie');
  panel(action+t(' Backup',' varmuuskopio'),'<p>'+(restoring?t('Selected items will replace your current data. Only import files you trust.','Valitut tiedot korvataan. Tuo vain luotettavia tiedostoja.'):t('Choose what to save in a local JSON file. Settings include your name and weather locations.','Valitse JSON-tiedostoon tallennettavat tiedot. Asetukset sisältävät nimen ja sijainnit.'))+'</p>'+
+ (restoring?'':'<label class="row"><b>'+t('Select All','Valitse kaikki')+'</b><input type="checkbox" id="allExport"></label>')+
  fields.map(([id,label,detail])=>'<label class="row backupChoice"><span>'+label+'<small>'+esc(detail)+'</small></span><input type="checkbox" '+(restoring||!['notes','tasks','feeds'].includes(id)?'checked':'')+' value="'+id+'"></label>').join('')+
  '<p>'+t('Backups are unencrypted. Feed URLs can contain private keys.','Varmuuskopio on salaamaton. Syöteosoitteet voivat sisältää avaimia.')+'</p><p id="transferStatus" role="status"></p><div class="row"><button id="cancelTransfer">'+t("Back","Takaisin")+'</button><button class="gold" id="transfer">'+action+'</button></div>');
  $('#cancelTransfer').onclick=settings;
+ if(!restoring){
+  const all=$('#allExport'),boxes=[...document.querySelectorAll('.backupChoice input')];
+  all.onchange=()=>boxes.forEach(b=>b.checked=all.checked);
+  for(const b of boxes)b.onchange=()=>all.checked=boxes.every(b=>b.checked);
+ }
  const status=$('#transferStatus');
  $('#transfer').onclick=()=>{
   const keys=Array.from(document.querySelectorAll('.backupChoice input:checked'),el=>el.value);
@@ -295,6 +302,7 @@ function selectionForm(data,restoring){
     changed.push([key,old]);
    }
    for(const k of keys){
+    if(k==='tasks'){write('notes',[...taskNotes(data.tasks),...read('notes',[])]);continue}
     if(k!=='feeds'){write(k==='settings'?'prefs':k,data[k]);continue}
     const {list,rotate}=data.feeds;
     const addresses=list.map(f=>f.address);
@@ -310,9 +318,8 @@ function selectionForm(data,restoring){
   }
   if(keys.includes('links'))links=data.links;
   if(keys.includes('settings'))prefs=data.settings;
-  if(keys.includes('tasks'))tasks=data.tasks;
   if(keys.includes('notes'))drawPins();
-  render();settings();
+  render();updateReminders();settings();
   notify(t('Backup imported','Varmuuskopio tuotu'));
  };
 }
@@ -351,7 +358,7 @@ function validateBackup(data){
   if(typeof highQuality!=='boolean')throw Error();
   const scale=data.settings.scale??100;
   if(!Number.isInteger(scale)||scale<80||scale>150)throw Error();
-  clean.settings={highQuality,scale,...visibility,inlineNotes:data.settings.inlineNotes===true,weatherInfo,cities:savedCities(data.settings),sections:sectionOrder(data.settings.sections??[]),hiddenEngines:[...new Set(hiddenEngines)],engineOrder:orderedEngines(data.settings.engineOrder??[]),name,motion,seconds,lang,source,city:city===null?null:{name:cityName,latitude,longitude},weather,shortcuts,quote,unit,engine,theme,clock};
+  clean.settings={clockY:Number.isFinite(data.settings.clockY)?limitPosition(data.settings.clockY):.5,highQuality,scale,...visibility,inlineNotes:data.settings.inlineNotes===true,weatherInfo,cities:savedCities(data.settings),sections:sectionOrder(data.settings.sections??[]),hiddenEngines:[...new Set(hiddenEngines)],engineOrder:orderedEngines(data.settings.engineOrder??[]),name,motion,seconds,lang,source,city:city===null?null:{name:cityName,latitude,longitude},weather,shortcuts,quote,unit,engine,theme,clock};
  }
  if('links' in data){
   if(!Array.isArray(data.links)||data.links.length>2000)throw Error();
@@ -393,7 +400,7 @@ function validateBackup(data){
 }
 function setupTransfer(){
  const file=$('#backupFile'),status=$('#backupStatus');
- $('#export').onclick=()=>selectionForm({settings:prefs,links,tasks,notes:read('notes',[]),feeds:{options:newsPrefs(),rotate:read('rotateNews',false),list:subscriptions().map(address=>({address,name:read('feedName:'+address,'')}))}},false);
+ $('#export').onclick=()=>selectionForm({settings:prefs,links,notes:read('notes',[]),feeds:{options:newsPrefs(),rotate:read('rotateNews',false),list:subscriptions().map(address=>({address,name:read('feedName:'+address,'')}))}},false);
  $('#import').onclick=()=>{file.value='';file.click()};
  file.onchange=async()=>{
   const chosen=file.files[0];if(!chosen)return;
@@ -487,7 +494,7 @@ function render(){
  applyScale();
  if(prefs.theme!==migrateTheme(prefs.theme)){prefs.theme=migrateTheme(prefs.theme);save('prefs',prefs)}
  if(!$('#engines').hidden)engineList($('#engines'));
- layout();localize();tick();scheduleClock();count();shortcuts();drawPins();showNews();
+ layout();localize();tick();scheduleClock();shortcuts();drawPins();showNews();
 
  $('#engine').innerHTML=svg(engines[prefs.engine][0],23)+svg('chevron-down',10);
  $('#engine').dataset.tip=prefs.engine+t(' · Change Search Engine',' · Vaihda hakukone');
@@ -506,7 +513,6 @@ new ResizeObserver(fit).observe(dashboard);
 let resizing;
 window.onresize=()=>{fit();clearTimeout(resizing);resizing=setTimeout(()=>wallpaper(activeSky),120)};
 window.addEventListener('storage',e=>{
- if(e.key==='tasks'){tasks=read('tasks',[]);count();if($('#newTask')&&!$('#taskText').value)todo()}
  if(e.key==='links'){links=read('links',[]);shortcuts()}
  if(e.key==='prefs'){prefs=read('prefs',defaults);render()}
 });
@@ -537,5 +543,5 @@ document.addEventListener('selectionchange',()=>{
 // Modal dialogs enter the top layer and can start their own selection.
 $('#modal').addEventListener('selectstart',e=>{
  const target=e.target.nodeType===Node.TEXT_NODE?e.target.parentElement:e.target;
- if(!target.closest('.noteBody,.noteActions b,#noteForm input,#noteForm textarea'))e.preventDefault();
+ if(!target.closest('#feedAddress span,.articleText,.noteBody,.noteActions b,#noteForm input,#noteForm textarea'))e.preventDefault();
 });

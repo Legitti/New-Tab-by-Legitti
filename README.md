@@ -2,9 +2,9 @@
 
 A black and gold new tab for Chrome and Brave on desktop. Check the next few hours of weather, open your favorite sites, or save a quick note without leaving the page.
 
-**[Download v1.6.9 for Chrome and Brave](https://github.com/Legitti/New-Tab-by-Legitti/releases/download/v1.6.9/New-Tab-by-Legitti-1.6.9.zip)** · [Release notes and checksum](https://github.com/Legitti/New-Tab-by-Legitti/releases/tag/v1.6.9) · [All ZIPs](downloads/)
+**[Download v1.6.10 for Chrome and Brave](https://github.com/Legitti/New-Tab-by-Legitti/releases/download/v1.6.10/New-Tab-by-Legitti-1.6.10.zip)** · [Release notes and checksum](https://github.com/Legitti/New-Tab-by-Legitti/releases/tag/v1.6.10) · [All ZIPs](downloads/)
 
-![City skyline with a clock, shortcuts and a sample hourly forecast](docs/dashboard.png)
+![Aurora theme with a clock, shortcuts and a sample hourly forecast](docs/dashboard.png)
 
 The preview uses sample weather. A fresh installation starts without a name or location.
 
@@ -19,14 +19,15 @@ To update an existing installation, replace the files in the same folder and cli
 
 ## Make it yours
 
-- **Weather** · Save multiple locations and switch between them from the weather card. Select an hour to preview the forecast and sky. The next 24 hours show precipitation, wind and temperature. Choose Open-Meteo, ECMWF, DWD, NOAA or regional FMI data.
-- **Appearance** · Open the palette in the bottom menu to rearrange or hide dashboard sections, slide the UI scale from 80% to 150%, and preview backgrounds. Pick City, Gold, Aurora or Black. Switch between English and Finnish and show seconds on a 12- or 24-hour clock.
+- **Weather** · Save multiple locations and switch between them from the weather card. Select an hour to preview the forecast and sky. The next 24 hours show precipitation, wind and temperature. Choose Open-Meteo, ECMWF, DWD, NOAA regional FMI data or Foreca with your own API token. Click the weather logo to open [Weather by Legitti](https://weather.legitti.com/).
+- **Appearance** · Open the edit icon in the bottom menu to rearrange or hide dashboard sections, slide the UI scale from 80% to 150%, and preview backgrounds. Pick City, Gold, Aurora or Black. Switch between English and Finnish and show seconds on a 12- or 24-hour clock.
 - **High Quality Effects** · Enable this in Appearance for sharper wallpapers and smoother motion. Aurora always uses a high-resolution background, even when this option is off.
 - **Headlines** · Connect RSS or Atom feeds, rename them and enable rotating headlines. Choose from 12 icons for each source. Set article age limits, relative timestamps, dashboard visibility and refresh intervals separately for each feed. Hide individual stories without removing them from the reader. Scroll over a headline to go back or forward.
-- **Notes and tasks** · Switch tabs inside Notes. The badge counts unfinished tasks.
+- **Notes and checklists** · Combine plain text, lists and checkboxes in one note. Existing tasks become checklists.
+- **Clock** · Click the clock for alarms and timers. Press **L** for a clock-only view. Drag the clock vertically or hide it. Your next tab remembers this mode.
 - **Pinned notes** · Collapse individual notes to save space. Click the pencil to edit a note directly on the dashboard. Drag to move it, resize from the corner or click its title for the full editor. Notes save as you type. Copy a color from its swatch or a list as plain text.
 - **Shortcuts** · Click to open a site. Right-click a shortcut or focus it and press **F2** to edit it. You can also use **Add → Manage Shortcuts**.
-- **Organization** · Drag shortcuts, search engines, tasks and notes into order. Hide search engines in Settings. Press `/` when the page has focus to search.
+- **Organization** · Drag shortcuts, search engines, and notes into order. Hide search engines in Settings. Press `/` when the page has focus to search.
 - **Updates** · New Tab checks GitHub daily while in use. You can also select **Check for Updates** in Settings. A notice links to the latest stable release. Install updates manually using the instructions above.
 
 ![Appearance panel with wallpaper previews and dashboard controls](docs/appearance.png)
@@ -35,11 +36,11 @@ To update an existing installation, replace the files in the same folder and cli
 
 ## Privacy and backups
 
-Settings, shortcuts, tasks, notes and cached data stay in this browser profile. No sign-in or analytics. Clipboard access happens when you click Paste or Copy.
+Settings, shortcuts, notes and cached data stay in this browser profile. No sign-in or analytics. Clipboard access happens when you click Paste or Copy.
 
-City searches and forecast coordinates go to Open-Meteo. The regional FMI option requests forecasts from the Finnish Meteorological Institute. RSS and Atom requests go to sites you approve. Iltalehti feed refreshes may also fetch up to three older or live article pages without cookies to check for edits. Update checks use the public GitHub releases API. Searches go to your selected engine.
+City searches and forecast coordinates go to Open-Meteo. The regional FMI option requests forecasts from the Finnish Meteorological Institute. The default feed is rss.legitti.com. Custom feeds and the article reader request site access as needed. Foreca tokens stay outside backups and go only to Foreca. Iltalehti feed refreshes may also fetch up to three older or live article pages without cookies to check for edits. Update checks use the public GitHub releases API. Searches go to your selected engine.
 
-In **Settings → Backup & Restore**, choose which sections to export or replace. A backup can contain your name, location, notes, tasks and private feed URLs. The JSON file is unencrypted. Keep it private.
+In **Settings → Backup & Restore**, choose which sections to export or replace. A backup can contain your name, location, notes and private feed URLs. The JSON file is unencrypted. Keep it private.
 
 ## Source and credits
 
@@ -48,3 +49,8 @@ The [Legitti-Tab](Legitti-Tab) folder contains the complete Manifest V3 extensio
 - Weather by [Open-Meteo](https://open-meteo.com/) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Location data by [GeoNames](https://www.geonames.org/).
 - Visual design and weather icons from [Weather by Legitti](https://github.com/Legitti/Weather-by-Legitti).
 - [Comfortaa](Legitti-Tab/OFL.txt) and [Font Awesome Free](Legitti-Tab/FontAwesome.txt).
+
+
+## Chrome Web Store build
+
+Run `python3 chrome-store/build.py` from the repository root to generate a separate store upload ZIP with the manifest at its root. This edition uses Chrome-managed updates, starts with the browser’s default search engine, excludes The Pirate Bay search option and limits feeds to HTTPS. [Store edition privacy policy](chrome-store/PRIVACY.md)

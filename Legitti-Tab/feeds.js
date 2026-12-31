@@ -1,4 +1,8 @@
 'use strict';
+if(localStorage.getItem('rss')===null){
+ localStorage.setItem('rss',JSON.stringify([exampleFeed]));
+ if(localStorage.getItem('rotateNews')===null)localStorage.setItem('rotateNews','true');
+}
 function subscriptions(){
  const saved=read('rss',[]);
  return Array.isArray(saved)?saved:saved?[saved]:[];
@@ -68,7 +72,7 @@ function newsSwitch(id,label,on){
  return '<label class="row">'+label+'<input type="checkbox" class="'+id+'" '+(on?'checked':'')+'></label>';
 }
 function readerTime(date,times,updated){
- return times?relativeStamp(date,updated):new Date(date).toLocaleDateString('fi-FI');
+ return times?relativeStamp(date,updated):'';
 }
 function feedControls(active){
  const {times,visible,minutes,icon,days}=newsPrefs()[active];
@@ -143,11 +147,15 @@ function getFeed(address,force=false){
  const job=(async()=>{
   const cache=cachedFeed(address);
   if(!force&&cache&&!due(address))return cache.items;
-  if(!await originAccess(address,false))throw Error();
+  if(address!==exampleFeed&&!await originAccess(address,false))throw Error();
   const items=entries(await fetchXML(address),address);
   await iltalehtiDates(address,items,cache);
   if(subscriptions().includes(address)){
-   try{save('feed:'+address,{saved:Date.now(),items})}catch{}
+   try{save('feed:'+address,{saved:Date.now(),items})}
+   catch{
+    // Keep headlines working even when there is no room for article bodies.
+    try{save('feed:'+address,{saved:Date.now(),items:items.map(({body,...item})=>item)})}catch{}
+   }
   }
   return items;
  })().finally(()=>inProgress.delete(address));
@@ -197,6 +205,11 @@ function showNews(refresh=true){
   link.innerHTML='<small>'+esc(item.source)+(item.times&&Number.isFinite(item.date)?' · '+relativeStamp(item.date,item.updated):'')+'</small><span>'+esc(item.title)+'</span>';
   if(!reduced.matches&&step)link.animate([{opacity:.1,translate:'0 4px'},{opacity:1,translate:'none'}],280);
  }
+ const readButton=document.createElement('button');
+ readButton.innerHTML=svg('newspaper',16);
+ readButton.setAttribute('aria-label',t('Read Here','Lue tässä'));
+ readButton.onclick=()=>articleReader(items[headlineIndex]);
+ refreshFeed.before(readButton);
  open.onclick=()=>feeds(items[headlineIndex].address);
  refreshFeed.onclick=async()=>{
   const {address}=items[headlineIndex];
@@ -253,7 +266,7 @@ window.addEventListener('storage',e=>{
 });
 function feeds(active=''){
  const list=subscriptions();
- panel(t('RSS Feeds','RSS-syötteet'),'<div id="feed"><form id="connect"><input type="url" required id="feedUrl" aria-label="RSS / Atom" placeholder="https://…" value="'+(list.length?'':exampleFeed)+'"><button class="gold">'+svg('plus',14)+t('Add','Lisää')+'</button></form><div class="sources"></div><div class="row" id="feedBar"><button id="renameFeed">'+svg('pen',14)+t('Edit','Muokkaa')+'</button><button id="manageFeed">'+svg('trash',14)+t('Remove','Poista')+'</button><button id="refreshFeed">'+svg('rotate-right',14)+t('Refresh','Päivitä')+'</button></div><form id="renameForm" hidden><div id="feedAddress"><small>'+t('Feed URL','Syötteen osoite')+'</small><span></span></div><input id="feedName" maxlength="48" aria-label="'+t('Feed Name','Syötteen nimi')+'"><button type="button" id="cancelRename">'+svg('fa-close',16)+'</button><button class="gold">'+t('Save','Tallenna')+'</button></form><div id="news" class="collection"></div></div>');
+ panel(t('RSS Feeds','RSS-syötteet'),'<div id="feed"><form id="connect"><input type="url" required id="feedUrl" aria-label="RSS / Atom" placeholder="https://…" value="'+(list.length?'':exampleFeed)+'"><button class="gold">'+svg('plus',14)+t('Add','Lisää')+'</button></form><div class="sources"></div><div class="row" id="feedBar"><button id="renameFeed">'+svg('pen',14)+t('Edit','Muokkaa')+'</button><button id="manageFeed">'+svg('trash',14)+t('Remove','Poista')+'</button><button id="refreshFeed">'+svg('rotate-right',14)+t('Refresh','Päivitä')+'</button></div><form id="renameForm" hidden><div id="feedAddress"><small>'+t('Feed URL','Syötteen osoite')+'</small><span></span><button type="button" id="copyFeed" aria-label="'+t('Copy URL','Kopioi osoite')+'">'+svg('copy',15)+'</button></div><input id="feedName"  maxlength="48" aria-label="'+t('Feed Name','Syötteen nimi')+'"><button type="button" id="cancelRename">'+svg('fa-close',16)+'</button><button class="gold">'+t('Save','Tallenna')+'</button></form><div id="news" class="collection"></div></div>');
 
  const box=$('#feed'),news=$('#news'),btn=$('#refreshFeed');
  $('#connect').onsubmit=async e=>{
@@ -261,7 +274,7 @@ function feeds(active=''){
   const address=url($('#feedUrl').value.trim().replace(/^http:\/\/blog\.legitti\.com\//i,'https://blog.legitti.com/'));
   if(!address)return notify(t('Check the feed address','Tarkista osoite'),true);
   try{
-   if(!await originAccess(address,true))throw Error();
+   if(address!==exampleFeed&&!await originAccess(address,true))throw Error();
    const current=subscriptions();
    if(!current.includes(address)){
     save('rss',[...current,address]);
@@ -283,6 +296,7 @@ function feeds(active=''){
   b.insertAdjacentHTML('afterbegin',svg(sourceOptions[address].icon,14));
   b.dataset.tip=address;b.setAttribute('aria-pressed',address===active);b.onclick=()=>feeds(address);$('.sources').append(b);
  }
+ bindSources(list,active);
  feedControls(active);
  box.dataset.address=active;box.refresh=()=>{if(!btn.disabled)load()};
  let loaded=[];
@@ -296,6 +310,7 @@ function feeds(active=''){
  };
  const rename=$('#renameForm'),name=$('#feedName');
  $('#feedAddress span').textContent=active;
+ $('#copyFeed').onclick=()=>copyText(active);
  name.placeholder=new URL(active).hostname;
  $('#cancelRename').setAttribute('aria-label',t('Cancel','Peruuta'));
  function editing(on){
@@ -328,8 +343,9 @@ function feeds(active=''){
    const stamp=Number.isFinite(date)?'<small data-date="'+date+'"'+(Number.isFinite(updated)?' data-updated="'+updated+'"':'')+'>'+readerTime(date,options.times,updated)+'</small>':'';
    const label=t('Show on Dashboard','Näytä etusivulla');
    return '<div class="story"><a class="post" target="_blank" rel="noopener noreferrer" href="'+esc(href)+'">'+stamp+esc(title)+svg('up-right-from-square',12)+'</a>'+
-    '<input type="checkbox" data-tip="'+label+'" aria-label="'+label+' · '+esc(title)+'" '+(hidden.has(href)?'':'checked')+'></div>';
+    '<button class="readHere" aria-label="'+t('Read Here','Lue tässä')+'">'+svg('newspaper',16)+'</button><input type="checkbox" data-tip="'+label+'" aria-label="'+label+' · '+esc(title)+'" '+(hidden.has(href)?'':'checked')+'></div>';
   }).join('')||'<p>'+(options.days?t('No articles in this period.','Ei artikkeleita tältä ajalta.'):t('No entries yet.','Ei vielä julkaisuja.'))+'</p>';
+  news.querySelectorAll('.readHere').forEach((b,i)=>b.onclick=()=>articleReader(filtered[i],active));
   news.onchange=e=>{
    const href=e.target.closest('.story').querySelector('a').href;
    const current=new Set(newsPrefs()[active].hidden);
@@ -352,4 +368,71 @@ function feeds(active=''){
   }finally{btn.classList.remove('spin');btn.disabled=false}
  }
  btn.onclick=()=>load(true);load();
+}
+
+function bindSources(list,active){
+ const box=$('.sources');
+ const move=(from,to)=>{
+  if(from===to||to<0||to>=list.length)return;
+  list.splice(to,0,list.splice(from,1)[0]);
+  save('rss',list);headlineIndex=0;showNews(false);feeds(active);
+  $('.sources').children[to].focus();
+ };
+ [...box.children].forEach((button,index)=>{
+  button.draggable=true;
+  button.ondragstart=e=>{
+   e.dataTransfer.setData('application/x-feed-index',String(index));
+   e.dataTransfer.effectAllowed='move';
+  };
+  button.ondragover=e=>{
+   if(!e.dataTransfer.types.includes('application/x-feed-index'))return;
+   e.preventDefault();button.classList.add('dropFeed');
+  };
+  button.ondragleave=()=>button.classList.remove('dropFeed');
+  button.ondrop=e=>{
+   e.preventDefault();button.classList.remove('dropFeed');
+   const from=e.dataTransfer.getData('application/x-feed-index');
+   if(from!==''&&list[+from])move(+from,index);
+  };
+  button.onkeydown=e=>{
+   if(e.altKey&&['ArrowLeft','ArrowRight'].includes(e.key)){
+    e.preventDefault();move(index,index+(e.key==='ArrowRight'?1:-1));
+   }
+  };
+ });
+}
+
+// Parse into an inert template. Only plain text ever enters the visible page.
+function articleText(html,page=false){
+ const template=document.createElement('template');
+ template.innerHTML=html;
+ const root=template.content;
+ root.querySelectorAll('script,style,svg,noscript,nav,footer,aside,form,iframe,template,button').forEach(el=>el.remove());
+ const body=page?(root.querySelector('[itemprop="articleBody"],article')||root.querySelector('main')||root):root;
+ body.querySelectorAll('p,br,li,div,h1,h2,h3,h4,blockquote').forEach(el=>el.after('\n'));
+ return body.textContent.split('\n').map(s=>s.trim()).filter(Boolean).join('\n\n').slice(0,100000);
+}
+function articleReader(item,source){
+ panel(t('Reader','Lukutila'),'<article id="reader"><small></small><h3></h3><div class="articleText" tabindex="0"></div><div class="row"><button id="loadStory"></button><a target="_blank" rel="noopener noreferrer"></a></div></article>');
+ const reader=$('#reader'),text=$('.articleText'),button=$('#loadStory'),link=reader.querySelector('a');
+ reader.querySelector('small').textContent=new URL(item.href).hostname;
+ reader.querySelector('h3').textContent=item.title;
+ link.href=item.href;link.textContent=t('Open Original ↗','Avaa alkuperäinen ↗');
+ if(source){
+  const back=document.createElement('button');
+  back.textContent=t('‹ Feeds','‹ Syötteet');back.onclick=()=>feeds(source);
+  reader.prepend(back);
+ }
+ text.textContent=articleText(item.body||'')||t('No text in this feed. Load the article from its publisher.','Syötteessä ei ole tekstiä. Lataa artikkeli julkaisijalta.');
+ button.textContent=t('Load Full Article','Lataa koko artikkeli');
+ button.onclick=async()=>{
+  button.disabled=true;
+  try{
+   if(!await originAccess(item.href,true))throw Error();
+   const full=articleText(await fetchXML(item.href),true);
+   if(!full||full.length<articleText(item.body||'').length)throw Error();
+   text.textContent=full;button.hidden=true;text.scrollTop=0;
+  }catch{if(reader.isConnected)notify(t('Article unavailable. Try Open Original.','Artikkelia ei saatu. Avaa alkuperäinen.'),true)}
+  finally{button.disabled=false}
+ };
 }

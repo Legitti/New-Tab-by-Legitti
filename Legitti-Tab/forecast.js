@@ -90,7 +90,7 @@ function summary(data,idx){
  const day=Math.max(0,data.daily.time.indexOf(c.time.slice(0,10))),skyInfo=condition(c.weather_code,c.is_day);
  return '<div class="conditions">'+sky(skyInfo,59)+'<span class="temp">'+temp(c.temperature_2m).replace('°','')+'<sup>'+prefs.unit+'</sup></span><div class="data">'+esc(labelWeather(skyInfo[0]))+'<small>'+t('Feels like ','Tuntuu kuin ')+temp(c.apparent_temperature)+'</small></div></div>'+
  '<div class="metrics">'+svg('fa-high',12)+temp(data.daily.temperature_2m_max[day])+svg('fa-low',12)+temp(data.daily.temperature_2m_min[day])+svg('fa-drop',12)+Math.round(c.relative_humidity_2m)+'% '+svg('fa-wind',14)+speed(c.wind_speed_10m)+'</div><div class="sunRow">'+solar(data,c.time)+
- '<a class="weatherRepo" target="_blank" rel="noopener noreferrer" href="https://github.com/Legitti/Weather-by-Legitti">'+svg('github',14)+'<span>Weather <b>by Legitti</b></span></a></div>';
+ '<a class="weatherRepo" target="_blank" rel="noopener noreferrer" href="https://weather.legitti.com/"><img src="weather-icon.png" alt="" width="21" height="21" draggable="false"><span>Weather <b>by Legitti</b></span></a></div>';
 }
 // Composite the visible layers once, including any unfinished fade on rapid clicks.
 function captureSky(){
@@ -250,11 +250,14 @@ async function weather(force=false){
   const args=new URLSearchParams({latitude,longitude,current:'temperature_2m,apparent_temperature,weather_code,is_day,relative_humidity_2m,wind_speed_10m,wind_direction_10m,cloud_cover',hourly:'temperature_2m,apparent_temperature,weather_code,is_day,relative_humidity_2m,wind_speed_10m,wind_direction_10m,cloud_cover,precipitation_probability,precipitation',daily:'temperature_2m_max,temperature_2m_min,sunrise,sunset',timezone:'auto',forecast_days:3,wind_speed_unit:'ms'});
   const api='https://api.open-meteo.com/v1/forecast?';
   let data;
+  if(source==='foreca'){
+   try{data=await forecaWeather(latitude,longitude)}catch{}
+  }
   if(models[source]){
    try{data=await request(api+args+'&models='+models[source])}catch{}
   }
   if(!Number.isFinite(data?.current?.temperature_2m)){
-   data=await request(api+args);data.fallback=!!models[source];
+   data=await request(api+args);data.fallback=source==='foreca'||!!models[source];
   }
   if(token!==seq)return;
   if(!Number.isFinite(data.current?.temperature_2m))throw Error();
@@ -278,4 +281,43 @@ async function weather(force=false){
    if(force)notify(t('Weather update failed','Säätietojen päivitys epäonnistui'),true);
   }
  }finally{if(token===seq)loading=''}
+}
+
+const forecaOrigin='https://weatherapi.foreca.net/';
+function forecaCode(symbol){
+ const [,sky,rain,type]=symbol;
+ if(rain==='4')return 95;
+ if(rain==='0')return [0,1,2,2,3,1,45][sky];
+ if(type==='2')return rain==='2'?85:rain==='1'?71:73;
+ if(type==='1')return rain==='1'?68:69;
+ return rain==='2'?80:rain==='1'?61:63;
+}
+async function forecaWeather(latitude,longitude){
+ const key=localStorage.getItem('forecaToken');
+ if(!key)throw Error();
+ async function load(path,extra=''){
+  const endpoint=forecaOrigin+'api/v1/'+path+'/'+longitude+','+latitude+'?dataset=full&rounding=0'+extra;
+  const response=await fetch(endpoint,{headers:{Authorization:'Bearer '+key},redirect:'error',credentials:'omit',signal:AbortSignal.timeout(12000)});
+  if(!response.ok)throw Error();
+  return response.json();
+ }
+ const [{current:now},{forecast:hours},{forecast:days}]=await Promise.all([
+  load('current'),load('forecast/hourly','&periods=48&history=1'),load('forecast/daily','&periods=3')
+ ]);
+ function report(o){
+  if(!Number.isFinite(o.temperature)||!o.symbol)throw Error();
+  return {time:o.time.slice(0,16),temperature_2m:o.temperature,apparent_temperature:o.feelsLikeTemp??o.temperature,
+   weather_code:forecaCode(o.symbol),is_day:+o.symbol.startsWith('d'),relative_humidity_2m:o.relHumidity,
+   wind_speed_10m:o.windSpeed,wind_direction_10m:o.windDir,cloud_cover:o.cloudiness,
+   precipitation:o.precipAccum??null,precipitation_probability:o.precipProb??null};
+ }
+ const columns=rows=>Object.fromEntries(Object.keys(rows[0]).map(k=>[k,rows.map(r=>r[k])]));
+ const current=report(now);
+ const hourly=columns(hours.map(report));
+ const daily=columns(days.map(day=>{
+  const solar=time=>time?day.date+'T'+time.slice(0,5):null;
+  return {time:day.date,temperature_2m_max:day.maxTemp,temperature_2m_min:day.minTemp,sunrise:solar(day.sunrise),sunset:solar(day.sunset)};
+ }));
+ const offset=(Date.parse(current.time+'Z')-Date.parse(now.time))/1000;
+ return {current,hourly,daily,utc_offset_seconds:Math.round(offset/60)*60};
 }

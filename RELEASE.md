@@ -1,22 +1,23 @@
-**[Download New Tab by Legitti v1.6.9](https://github.com/Legitti/New-Tab-by-Legitti/releases/download/v1.6.9/New-Tab-by-Legitti-1.6.9.zip)** · Google Chrome and Brave desktop
+**[Download New Tab by Legitti v1.6.10](https://github.com/Legitti/New-Tab-by-Legitti/releases/download/v1.6.10/New-Tab-by-Legitti-1.6.10.zip)** · Google Chrome and Brave desktop
 
-![New Tab by Legitti with Aurora and the Appearance panel](https://raw.githubusercontent.com/Legitti/New-Tab-by-Legitti/v1.6.9/docs/appearance.png)
+![New Tab by Legitti with sample weather](https://raw.githubusercontent.com/Legitti/New-Tab-by-Legitti/v1.6.10/docs/dashboard.png)
 
-## What's new since v1.6.7
+## What's new since v1.6.9
 
-- Click the extension icon to see the new **About** popup with creator credits, the installed version and a GitHub link in English or Finnish.
-- Find **Show Seconds** in Appearance.
-- Refresh the hourly forecast to glide back to **Now**. With reduced motion enabled, the forecast returns immediately.
-- Refresh the current feed from the dashboard or the RSS reader. **Edit** now shows the saved feed URL.
-- Delete a sticky note directly from the dashboard, even when collapsed. Confirm before deleting or use **Undo** to restore it. Unpinning still keeps the note in Notes.
-- Removed RSS hover effects and tooltips, along with the circular hover backgrounds on RSS, Notes and Appearance.
+- Click the clock for alarms and timers. Press **L** for a clock-only view, move or hide the clock and return to the same mode in a new tab.
+- Use checklists inside Notes. Existing tasks migrate into notes. The editor and toolbar popup have a new layout.
+- Reorder RSS sources, copy feed addresses and read supported articles without leaving the dashboard. The default feed is rss.legitti.com.
+- Choose Foreca with a personal token. Open the [Weather by Legitti web app](https://weather.legitti.com/) from its icon on the weather card.
+- Click your name to change it, reset the interface scale in Appearance or select all sections when exporting a backup.
 
 ## Install or update
 
-Extract **New-Tab-by-Legitti-1.6.9.zip**. Open `chrome://extensions` or `brave://extensions`, enable Developer mode, click **Load unpacked**, and choose the **New-Tab-by-Legitti** folder. Disable other new-tab extensions first.
+Extract the ZIP. Open `chrome://extensions` or `brave://extensions`, enable Developer mode, click **Load unpacked** and select the **New-Tab-by-Legitti** folder. For an existing installation, replace the files in the original folder and click **Reload** to keep your data.
 
-Already using an unpacked copy? Replace the files in the original folder and click **Reload** to keep your data.
+The extension uses local storage and alarms for reminders. Desktop notifications are optional. The GitHub ZIP keeps manual updates and the original search options.
 
-[Setup and privacy](https://github.com/Legitti/New-Tab-by-Legitti#install)
+## Suomeksi
 
-**ZIP SHA-256** `62ed1d2f4fb717be340118191aedfa7defc0f242ce77cb32e06cafee10fc6222`
+Aseta herätys tai ajastin klikkaamalla kelloa. **L** vaihtaa kellotilaan. Voit nyt käyttää tehtävälistoja muistiinpanoissa, järjestää RSS-syötteitä, lukea artikkeleita välilehdellä ja valita Forecan omalla tunnuksellasi. Päivitä korvaamalla vanhan asennuskansion tiedostot ja lataamalla laajennus uudelleen.
+
+**ZIP SHA-256** `43e3c4b0292a9b4eff2d2b5a2661ccfaaac1f01e682fdc30f0808d33cee816d4`

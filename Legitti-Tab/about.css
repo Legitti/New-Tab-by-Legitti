@@ -1,14 +1,16 @@
 @font-face{font-family:Comfortaa;src:url(comfortaa.ttf);font-weight:300 700}
-body{margin:0;padding:10px;width:300px;background:black;color:white;font:13px/1.5 Comfortaa,sans-serif;--gold:#f9b420;text-align:center;user-select:none}
-main{padding:24px 18px 18px;border:1px solid #f9b42070;border-radius:22px;background:radial-gradient(ellipse at 50% 0%,#f9b4201c,transparent 58%)}
+:root{color-scheme:only dark;background:#000;--gold:#f9b420}
+body{margin:0;width:320px;color:#fff;font:13px/1.5 Comfortaa,sans-serif;text-align:center;user-select:none}
+main{padding:24px 20px 20px;background:radial-gradient(ellipse at 50% 0%,#f9b4201c,transparent 65%)}
 img{display:block;margin:auto}
-h1{font-size:21px;margin:12px 0 4px}
+h1{font-size:21px;margin:12px 0 3px}
 h1 span,a{color:var(--gold)}
-p{color:#ccc;margin:16px 0}
-#version{margin:0;font-size:12px;letter-spacing:1px}
+p{color:#ccc;margin:18px 0 14px}
+#version{margin:0;font-size:12px;letter-spacing:.6px;color:#b8b8b8}
 a{font-weight:700;text-decoration:none}
 a:focus-visible{outline:2px solid white;outline-offset:3px}
-.repo{display:flex;gap:10px;justify-content:center;align-items:center;background:var(--gold);color:black;border-radius:15px;padding:12px;font-size:14px}
+.repo{display:flex;gap:10px;justify-content:center;align-items:center;background:var(--gold);border-radius:14px;padding:12px;font-size:14px;color-scheme:only light}
+.repo:any-link,.repo span,.repo svg{color:#080808;-webkit-text-fill-color:currentColor}
 .repo:hover{background:#ffc54b}
 svg{width:19px;height:19px;fill:currentColor}
 svg:last-child{width:13px;height:13px}

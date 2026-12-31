@@ -24,6 +24,7 @@ function appearance(){
   '<label class="row" data-tip="'+t('Aurora always uses a high-resolution background. This setting improves other backgrounds and weather effects.','Revontulet-tausta on aina tarkka. Tämä asetus parantaa muita taustoja ja säätehosteita.')+'">'+t('High Quality Effects','Laadukkaat tehosteet')+'<input type="checkbox" id="highQuality" '+(prefs.highQuality?'checked':'')+'></label>'+
   '<label class="row">'+t('Show Seconds','Näytä sekunnit')+'<input type="checkbox" id="set-seconds" '+(prefs.seconds?'checked':'')+'></label>'+
   '<label class="scaleControl"><span>'+t('UI Scale','Käyttöliittymän koko')+'<output for="uiScale" id="scaleValue"></output></span><input id="uiScale" type="range" min="80" max="150" step="1" value="'+(prefs.scale??100)+'"></label>'+
+  '<button id="resetScale">'+svg('rotate-right',13)+t('Reset to 100%','Palauta 100 %')+'</button>'+
   '<h3>'+t('Dashboard Order','Osioiden järjestys')+'</h3><div id="order"></div><button id="done" class="gold">'+t('Save','Tallenna')+'</button></div>');
  const slider=$('#uiScale'),dialog=$('#modal');
  function showScale(){
@@ -31,6 +32,7 @@ function appearance(){
   slider.setAttribute('aria-valuetext',slider.value+'%');
   slider.style.setProperty('--fill',(slider.valueAsNumber-80)/70*100+'%');
  }
+ $('#resetScale').onclick=()=>{slider.value=100;slider.oninput()};
  showScale();
  // Keep the track still under the pointer while the dashboard scales.
  slider.onpointerdown=e=>{
